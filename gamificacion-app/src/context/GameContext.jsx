@@ -1,10 +1,10 @@
-import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "./AuthContext";
 
 // Servicios
-import { subscribeToGameState, saveGameState, createInitialGameState, resetGameState, mergeCategories } from "../services/gameService";
+import { subscribeToGameState, saveGameState, createInitialGameState, resetGameState, applyDailyReset, mergeCategories } from "../services/gameService";
 import { processTaskCompletion, processTaskFailure, processRepeatableProgress, undoRepeatableProgress, addTaskToState, editTaskInState, deleteTaskFromState, toggleCategoryInState } from "../services/taskService";
-import { checkDailyReset } from "../services/dailyResetService";
+import { checkDailyReset, stampCurrentPeriod } from "../services/dailyResetService";
 
 // Estado inicial de referencia
 const initialState = {
@@ -48,96 +48,172 @@ const initialState = {
         },
     ],
     history: {},
+    streak: 0,
+    tutorialSeen: false,
 };
+
+const SAVE_DELAY_MS = 500;
+const DAY_CHECK_INTERVAL_MS = 60 * 1000;
+
+// Completa lo guardado en Firestore con los valores por defecto
+const hydrateState = (data) => ({
+    ...initialState,
+    ...data,
+    categories: mergeCategories(data.categories || {}, initialState.categories)
+});
 
 const GameContext = createContext();
 
 export const GameProvider = ({ children }) => {
     const [gameState, setGameState] = useState(initialState);
-    const [loadingGame, setLoadingGame] = useState(true);
+    const [loadedUid, setLoadedUid] = useState(null);
+    const [connectionError, setConnectionError] = useState(false);
     const [levelUpData, setLevelUpData] = useState(null);
     const [dailyReport, setDailyReport] = useState(null);
-    const isSyncing = useRef(true);
 
     const { user } = useAuth();
+    const uid = user?.uid;
+
+    // Se calcula en vez de guardarse en un useState: así ya vale true en el
+    // mismo render en que aparece el usuario, sin mostrar datos de ejemplo.
+    const loadingGame = Boolean(uid) && loadedUid !== uid;
+
+    // stateRef:  siempre el último estado (los listeners ven valores viejos de useState)
+    // syncedRef: el último estado que coincide con Firestore
+    // Si son distintos, hay cambios sin guardar.
+    const stateRef = useRef(gameState);
+    const syncedRef = useRef(gameState);
+    const canSaveRef = useRef(false); // false hasta cargar la partida, y durante un reset
+
+    // Usar un estado que ya está (o está por quedar) en Firestore
+    const applySyncedState = useCallback((state) => {
+        stateRef.current = state;
+        syncedRef.current = state;
+        setGameState(state);
+    }, []);
+
+    const saveIfDirty = useCallback(() => {
+        if (!uid || !canSaveRef.current || stateRef.current === syncedRef.current) return;
+
+        syncedRef.current = stateRef.current;
+        // Si Firestore rechaza el cambio, el listener nos devuelve el dato anterior
+        saveGameState(uid, stateRef.current).catch(() => {});
+    }, [uid]);
 
     // =============================================
-    // EFECTO 1: Suscripción a Firestore (tiempo real)
+    // EFECTO 1: Auto-guardado con debounce
     // =============================================
     useEffect(() => {
-        if (!user) {
-            setGameState(initialState);
-            setLoadingGame(false);
-            isSyncing.current = false;
-            return;
-        }
+        stateRef.current = gameState;
+        if (gameState === syncedRef.current) return;
 
-        setLoadingGame(true);
-        isSyncing.current = true;
+        const timeoutId = setTimeout(saveIfDirty, SAVE_DELAY_MS);
+        return () => clearTimeout(timeoutId);
+    }, [gameState, saveIfDirty]);
+
+    // =============================================
+    // EFECTO 2: Suscripción a Firestore y cambio de día
+    // =============================================
+    useEffect(() => {
+        canSaveRef.current = false;
+        applySyncedState(initialState);
+        setLoadedUid(null);
+        setConnectionError(false);
+        setDailyReport(null);
+        if (!uid) return;
+
+        let cancelled = false;
+        let loaded = false;
+        let resetting = false;
+
+        const load = (state) => {
+            loaded = true;
+            canSaveRef.current = true;
+            applySyncedState(state);
+            setLoadedUid(uid);
+            setConnectionError(false);
+        };
+
+        const runDailyReset = async (fallbackState) => {
+            if (resetting) return;
+            saveIfDirty();
+            resetting = true;
+            canSaveRef.current = false;
+
+            try {
+                const result = await applyDailyReset(uid, hydrateState);
+                if (cancelled) return;
+                if (result) {
+                    load(result.state);
+                    if (result.report) setDailyReport(result.report);
+                }
+            } catch (error) {
+                console.error("Error en el reset diario (se reintentará):", error);
+                if (!cancelled && !loaded) load(fallbackState);
+            } finally {
+                resetting = false;
+                if (!cancelled) {
+                    canSaveRef.current = loaded;
+                    saveIfDirty();
+                }
+            }
+        };
 
         const unsubscribe = subscribeToGameState(
-            user.uid,
-            (data, exists) => {
-                if (exists && data) {
-                    // Mezcla profunda de categorías
-                    const mergedCategories = mergeCategories(
-                        data.categories || {},
-                        initialState.categories
-                    );
+            uid,
+            (data, { fromCache, hasPendingWrites }) => {
+                if (cancelled || hasPendingWrites) return; // Eco de nuestra propia escritura
 
-                    let loadedState = {
-                        ...initialState,
-                        ...data,
-                        categories: mergedCategories
-                    };
-
-                    // Daily reset solo en la primera carga
-                    if (loadingGame) {
-                        const resetResult = checkDailyReset(loadedState);
-                        if (resetResult) {
-                            loadedState = resetResult.newState;
-                            // Guardar inmediato para que la DB quede al día
-                            saveGameState(user.uid, resetResult.newState);
-                            // Mostrar reporte si hay daño
-                            if (resetResult.report) {
-                                setDailyReport(resetResult.report);
-                            }
-                        }
+                if (!data) {
+                    // Sin conexión, Firestore responde "no existe". Crear una partida
+                    // nueva en ese caso borraría el progreso real al reconectar.
+                    if (fromCache) {
+                        if (!loaded) setConnectionError(true);
+                        return;
                     }
-
-                    setGameState(loadedState);
-                } else {
-                    // Usuario nuevo: crear estado inicial
-                    createInitialGameState(user.uid, initialState).then(newState => {
-                        setGameState(newState);
-                    });
+                    createInitialGameState(uid, initialState)
+                        .then(newState => { if (!cancelled) load(newState); })
+                        .catch(() => { if (!cancelled) setConnectionError(true); });
+                    return;
                 }
 
-                setLoadingGame(false);
-                setTimeout(() => { isSyncing.current = false; }, 500);
+                const incoming = hydrateState(data);
+                if (checkDailyReset(incoming)) {
+                    runDailyReset(incoming);
+                    return;
+                }
+
+                // Con cambios locales sin guardar, gana lo local (se guarda enseguida)
+                const isDirty = stateRef.current !== syncedRef.current;
+                if (resetting || (loaded && isDirty)) return;
+                load(incoming);
             },
-            (error) => {
-                console.error("Error escuchando Firestore:", error);
-                setLoadingGame(false);
-                isSyncing.current = false;
-            }
+            () => { if (!cancelled && !loaded) setConnectionError(true); }
         );
 
-        return () => unsubscribe();
-    }, [user]);
+        // El día puede cambiar con la app abierta
+        const checkDayChange = () => {
+            if (loaded && document.visibilityState === "visible" && checkDailyReset(stateRef.current)) {
+                runDailyReset(stateRef.current);
+            }
+        };
 
-    // =============================================
-    // EFECTO 2: Auto-guardado con debounce
-    // =============================================
-    useEffect(() => {
-        if (!user || isSyncing.current) return;
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "hidden") saveIfDirty(); // Pueden cerrar la pestaña
+            else checkDayChange();
+        };
 
-        const timeoutId = setTimeout(() => {
-            saveGameState(user.uid, gameState);
-        }, 500);
+        const intervalId = setInterval(checkDayChange, DAY_CHECK_INTERVAL_MS);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
 
-        return () => clearTimeout(timeoutId);
-    }, [gameState, user]);
+        return () => {
+            cancelled = true;
+            canSaveRef.current = false;
+            unsubscribe();
+            clearInterval(intervalId);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+    }, [uid, applySyncedState, saveIfDirty]);
 
     // =============================================
     // ACCIONES DEL JUEGO (delegan a servicios)
@@ -160,15 +236,22 @@ export const GameProvider = ({ children }) => {
         });
     };
 
-    const failTask = (taskId, taskCategory, lifePenalty) => {
-        setGameState((prev) => processTaskFailure(prev, taskId, taskCategory, lifePenalty));
+    const failTask = (taskId) => {
+        setGameState((prev) => processTaskFailure(prev, taskId));
     };
 
     const resetGame = async () => {
-        if (user) {
-            await resetGameState(user.uid, initialState);
+        setDailyReport(null);
+        // Se pierde todo el progreso, pero no hace falta repetir la introducción
+        const freshState = { ...initialState, tutorialSeen: stateRef.current.tutorialSeen };
+        applySyncedState(stampCurrentPeriod(freshState));
+        if (uid) {
+            await resetGameState(uid, freshState);
         }
-        setGameState(initialState);
+    };
+
+    const completeTutorial = () => {
+        setGameState(prev => ({ ...prev, tutorialSeen: true }));
     };
 
     const toggleCategory = (categoryId) => {
@@ -217,9 +300,11 @@ export const GameProvider = ({ children }) => {
                 failTask,
                 resetGame,
                 loadingGame,
+                connectionError,
                 levelUpData,
                 closeLevelUpModal,
                 toggleCategory,
+                completeTutorial,
                 dailyReport,
                 closeDailyReport: () => setDailyReport(null),
                 addMission,

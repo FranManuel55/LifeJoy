@@ -197,8 +197,10 @@ exports.scheduledDailyReset = onSchedule(
             // Solo procesar si no se logueó hoy
             if (gameData.lastLoginDate === today) continue;
 
+            // Igual que en el frontend: las áreas desactivadas no hacen daño
             const dailyTasks = (gameData.tasks || []).filter(
-                t => t.frequency === 'daily' || !t.frequency
+                t => (t.frequency === 'daily' || !t.frequency)
+                    && gameData.categories?.[t.category]?.isActive !== false
             );
 
             const missedTasks = dailyTasks.filter(t => !t.completed);
@@ -209,7 +211,7 @@ exports.scheduledDailyReset = onSchedule(
             });
 
             if (dayDamage > 0) {
-                const newLife = Math.max(0, (gameData.life || 100) - dayDamage);
+                const newLife = Math.max(0, (gameData.life ?? 100) - dayDamage);
                 const history = gameData.history || {};
 
                 history[gameData.lastLoginDate || today] = {

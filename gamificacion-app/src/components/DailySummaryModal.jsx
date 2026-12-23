@@ -1,91 +1,70 @@
-import { useRef, useEffect } from "react";
-import { AlertTriangle, HeartCrack, CheckCircle2, History } from "lucide-react";
+import { useEffect } from "react";
+import { Flame, HeartCrack, ShieldCheck } from "lucide-react";
 import canvasConfetti from 'canvas-confetti';
+import Modal from "./ui/Modal";
+
+const formatDate = (dateKey) => {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+};
 
 const DailySummaryModal = ({ report, onClose }) => {
     useEffect(() => {
-        if (report && report.damage === 0) {
+        if (report && report.missedCount === 0) {
             canvasConfetti({
                 particleCount: 100,
                 spread: 70,
-                origin: { y: 0.6 }
+                origin: { y: 0.6 },
+                zIndex: 70,
+                disableForReducedMotion: true
             });
         }
     }, [report]);
 
     if (!report) return null;
 
-    const isPerfect = report.damage === 0;
+    const isPerfect = report.missedCount === 0;
+    const title = isPerfect ? "¡Día perfecto!" : "Reporte de daño";
+    const Icon = isPerfect ? ShieldCheck : HeartCrack;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 animate-fade-in">
-            <div className={`w-full max-w-md bg-gray-900 border ${isPerfect ? 'border-green-900/40' : 'border-red-900/40'} rounded-2xl overflow-hidden animate-bounce-in`}>
+        <Modal label={title} onClose={onClose} style={{ "--accent": isPerfect ? "52 211 153" : "248 75 75" }}>
+            <div className="panel-accent p-7 text-center">
+                <div className="accent-tile mx-auto h-16 w-16">
+                    <Icon className="h-8 w-8" />
+                </div>
+                <h2 className="mt-4 font-display text-2xl font-bold text-white">{title}</h2>
+                <p className="mt-1 text-sm text-slate-400">Desde el {formatDate(report.date)}</p>
 
-                <div className="p-6 text-center">
-
-                    {/* Icon */}
-                    <div className="flex justify-center mb-4">
-                        <div className={`w-16 h-16 rounded-xl flex items-center justify-center ${isPerfect ? 'bg-green-500/15' : 'bg-red-500/15'}`}>
-                            {isPerfect ? (
-                                <CheckCircle2 className="w-9 h-9 text-green-400" />
-                            ) : (
-                                <HeartCrack className="w-9 h-9 text-red-500" />
-                            )}
-                        </div>
-                    </div>
-
-                    <h2 className="text-2xl font-bold text-white mb-2">
-                        {isPerfect ? "¡Día Perfecto!" : "¡Reporte de Daño!"}
-                    </h2>
-
-                    <div className="flex items-center justify-center gap-2 text-gray-500 text-sm mb-5">
-                        <History className="w-4 h-4" />
-                        <span>Desde tu última conexión ({report.date})</span>
-                    </div>
-
-                    {/* Content */}
-                    <div className={`p-4 rounded-xl border mb-6 ${isPerfect ? 'bg-green-950/30 border-green-900/30' : 'bg-red-950/30 border-red-900/30'}`}>
-                        {isPerfect ? (
-                            <div className="space-y-2">
-                                <p className="text-green-300 text-base font-medium">
-                                    No perdiste vida.
-                                </p>
-                                <p className="text-green-400/70 text-sm">
-                                    Tus hábitos están seguros. ¡Sigue así!
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                <div>
-                                    <p className="text-red-400 text-sm uppercase tracking-wide font-semibold mb-1">Vida Perdida</p>
-                                    <p className="text-5xl font-black text-red-500">-{report.damage}</p>
-                                </div>
-                                <div className="h-px bg-red-900/30 w-full"></div>
-                                <div>
-                                    <p className="text-red-200/70 font-medium">
-                                        Olvidaste <span className="text-white font-bold">{report.missedCount}</span> tareas diarias.
-                                    </p>
-                                    <p className="text-gray-500 text-xs mt-1">
-                                        Las tareas han sido reiniciadas para hoy.
-                                    </p>
-                                </div>
-                            </div>
+                {isPerfect ? (
+                    <div className="my-6">
+                        <p className="text-slate-200">Cumpliste todas tus misiones diarias y no perdiste vida.</p>
+                        <p className="mt-4 flex items-center justify-center gap-2 font-display text-xl font-bold text-gold-400">
+                            <Flame className="h-6 w-6 fill-current" />
+                            Racha de {report.streak} {report.streak === 1 ? "día" : "días"}
+                        </p>
+                        {report.streakBonus > 0 && (
+                            <p className="mt-1 font-display text-xl font-bold text-emerald-400">+{report.streakBonus} de vida</p>
                         )}
                     </div>
+                ) : (
+                    <div className="my-6">
+                        <p className="font-display text-7xl font-bold leading-none text-accent">−{report.damage}</p>
+                        <p className="mt-2 text-sm text-slate-400">
+                            puntos de vida{report.xpLost > 0 && ` y −${report.xpLost} XP`}
+                        </p>
+                        <p className="mt-5 text-slate-200">
+                            Olvidaste {report.missedCount} {report.missedCount === 1 ? "misión" : "misiones"}.
+                            Hoy tienes otra oportunidad.
+                        </p>
+                    </div>
+                )}
 
-                    <button
-                        onClick={onClose}
-                        className={`w-full py-3.5 rounded-xl font-bold text-white transition-all active:scale-[0.98] ${isPerfect
-                            ? 'bg-green-600 hover:bg-green-500 active:bg-green-700'
-                            : 'bg-red-600 hover:bg-red-500 active:bg-red-700'
-                            }`}
-                    >
-                        {isPerfect ? "¡Genial!" : "Aceptar y Continuar"}
-                    </button>
-
-                </div>
+                <button onClick={onClose} className="btn btn-lg btn-gold">
+                    {isPerfect ? "¡Genial!" : "Continuar"}
+                </button>
             </div>
-        </div>
+        </Modal>
     );
 };
 

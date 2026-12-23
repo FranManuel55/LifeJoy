@@ -18,7 +18,7 @@ export const CATEGORY_CONFIG = {
     home: {
         id: "home",
         label: "Hogar",
-        color: "amber", // Ámbar
+        color: "amber", // Anaranjado
         icon: Home,
         description: "Mantener el orden y la armonía"
     },
@@ -43,10 +43,6 @@ export const CATEGORY_CONFIG = {
         icon: Users,
         description: "Amigos, familia y conexiones"
     }
-};
-
-export const getCategoryColor = (categoryId) => {
-    return CATEGORY_CONFIG[categoryId]?.color || "gray";
 };
 
 export const getCategoryLabel = (categoryId) => {

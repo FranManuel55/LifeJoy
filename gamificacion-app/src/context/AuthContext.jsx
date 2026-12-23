@@ -18,10 +18,11 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      console.log("Auth state:", firebaseUser);
       setUser(firebaseUser);
       if (firebaseUser) {
-        createUserIfNotExists(firebaseUser);
+        createUserIfNotExists(firebaseUser).catch((error) => {
+          console.error("Error creando el perfil:", error);
+        });
       }
       setLoading(false);
     });
@@ -42,8 +43,6 @@ export const AuthProvider = ({ children }) => {
 const createUserIfNotExists = async (firebaseUser) => {
   const userRef = doc(db, "users", firebaseUser.uid);
   const userSnap = await getDoc(userRef);
-
-  if (!firebaseUser) return;
 
   if (!userSnap.exists()) {
     await setDoc(userRef, {

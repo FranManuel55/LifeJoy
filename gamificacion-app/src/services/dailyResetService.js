@@ -1,132 +1,143 @@
 /**
  * dailyResetService.js
  * Servicio que maneja toda la lógica de tiempo:
- * - Detección de cambio de día
+ * - Detección de cambio de día, semana y mes
  * - Cálculo de daño offline (días sin jugar)
- * - Reset diario y semanal de misiones
+ * - Reset de misiones diarias, semanales y mensuales
+ *
+ * Son funciones puras: reciben el estado y devuelven uno nuevo.
  */
+import { getTodayKey, getNextDay, getWeekStart, getMonthStart, toDateKey } from "../utils/dates.js";
+import { changeXp, filterActiveTasks, getTaskDamage } from "../utils/gameMechanics.js";
+import { MAX_DAMAGE_PER_DAY, MAX_LIFE, STREAK_RULES, getFrequency } from "../utils/gameRules.js";
+import { getManualDamage } from "./taskService.js";
 
-/**
- * Helper: Obtener la fecha del día siguiente en formato YYYY-MM-DD.
- */
-const getNextDay = (dateStr) => {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const date = new Date(y, m - 1, d);
-    date.setDate(date.getDate() + 1);
-    return date.toLocaleDateString("en-CA");
+// Las partidas sin esta marca son anteriores al arreglo del reset diario: su
+// lastLoginDate quedó congelado, así que su primer reset no aplica daño.
+const RESET_VERSION = 1;
+
+// Primer día del período (día, semana o mes) al que pertenece una fecha
+const PERIOD_START = { daily: (day) => day, weekly: getWeekStart, monthly: getMonthStart };
+const getPeriodStart = (task, day) => PERIOD_START[getFrequency(task)](day);
+
+// Las misiones anteriores a createdOn usan como id la hora en que se crearon
+const getCreatedOn = (task) => (
+    task.createdOn || (task.id > 1e12 ? toDateKey(new Date(task.id)) : "")
+);
+
+/** ¿El período de la misión termina este día sin que se haya cumplido? */
+const isMissedOn = (task, day, lastLogin) => {
+    const periodStart = getPeriodStart(task, day);
+    const nextDay = getNextDay(day);
+    if (getPeriodStart(task, nextDay) !== nextDay) return false; // Todavía hay tiempo
+
+    // Una semanal creada un sábado no tuvo su semana completa: no se cobra
+    if (getCreatedOn(task) > periodStart) return false;
+
+    // "completed" solo vale para el período en que se jugó por última vez
+    const isSamePeriod = periodStart === getPeriodStart(task, lastLogin);
+    return !(isSamePeriod && task.completed);
 };
 
+const wasFailedOn = (task, day, lastLogin) => (
+    task.failed && (task.failedOn ? task.failedOn === day : getFrequency(task) === "daily" && day === lastLogin)
+);
+
+/** Marca el estado como "al día" para el día, la semana y el mes actuales. */
+export const stampCurrentPeriod = (state, today = getTodayKey()) => ({
+    ...state,
+    lastLoginDate: today,
+    lastWeeklyReset: getWeekStart(today),
+    lastMonthlyReset: getMonthStart(today),
+    resetVersion: RESET_VERSION
+});
+
+const resetTask = (task) => ({
+    ...task,
+    completed: false,
+    failed: false,
+    lifeGained: 0,
+    lifeLost: 0,
+    xpLost: 0,
+    failedOn: null,
+    ...(task.targetCount > 1 ? { currentCount: 0 } : {})
+});
+
 /**
- * Verifica si hay un cambio de día y procesa el reset.
+ * Verifica si terminó algún período y procesa el reset.
  * Retorna:
- *   - null si NO hubo cambio de día
- *   - { newState, report } si SÍ hubo cambio de día
- *     - newState: el estado actualizado con daño aplicado y tareas reseteadas
- *     - report: { damage, missedCount, date } para mostrar al usuario
+ *   - null si no hay nada que hacer
+ *   - { newState, report }
+ *     - newState: estado con el daño aplicado y las misiones reiniciadas
+ *     - report: resumen para mostrar al usuario, o null
+ *       { damage, xpLost, missedCount, date, streak, streakBonus }
  */
-export const checkDailyReset = (currentGameState) => {
-    const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
-    const lastLogin = currentGameState.lastLoginDate || today;
+export const checkDailyReset = (state, today = getTodayKey()) => {
+    const lastLogin = state.lastLoginDate || today;
+    const isLegacy = !state.resetVersion;
 
-    // Si es el mismo día, no hay reset
-    if (lastLogin === today) {
-        return null;
-    }
-
-    console.log(`📅 Nuevo día detectado! Último: ${lastLogin} vs Hoy: ${today}`);
-
-    const newHistory = { ...currentGameState.history };
-    let newLife = currentGameState.life;
-    const dailyTasks = currentGameState.tasks.filter(t => t.frequency === 'daily' || !t.frequency);
-
-    // Daño máximo diario = suma de TODAS las daily penalties
-    const maxDailyDamage = dailyTasks.reduce((acc, t) => acc + (t.penalty || 2), 0);
-
-    // --- RECORRER TODOS LOS DÍAS DESDE lastLogin HASTA AYER ---
-    let currentDateIter = lastLogin;
-
-    while (currentDateIter < today) {
-        let dayDamage = 0;
-
-        if (currentDateIter === lastLogin) {
-            // DÍA DEL ÚLTIMO LOGIN: El daño depende de las tareas que dejó incompletas
-            const missedTasks = dailyTasks.filter(t => !t.completed);
-            missedTasks.forEach(t => {
-                dayDamage += (t.penalty || 2);
-            });
-        } else {
-            // DÍAS INTERMEDIOS (ausencia total): Daño máximo
-            dayDamage = maxDailyDamage;
-        }
-
-        // Aplicar daño acumulado
-        newLife = Math.max(0, newLife - dayDamage);
-
-        // Guardar en historial
-        newHistory[currentDateIter] = {
-            status: dayDamage > 0 ? 'failed' : 'perfect',
-            damage: dayDamage,
-            date: currentDateIter
-        };
-
-        // Avanzar al siguiente día
-        currentDateIter = getNextDay(currentDateIter);
-    }
-
-    // --- RESETEAR MISIONES DIARIAS para HOY ---
-    const newTasks = currentGameState.tasks.map(t => {
-        if (t.frequency === 'daily' || !t.frequency) {
-            return {
-                ...t,
-                completed: false,
-                failed: false,
-                ...(t.targetCount && t.targetCount > 1 ? { currentCount: 0 } : {})
-            };
-        }
-        return t;
-    });
-
-    // --- RESET SEMANAL (si es lunes) ---
-    const currentDayOfWeek = new Date().getDay(); // 0=Dom, 1=Lun
-    const lastWeeklyReset = currentGameState.lastWeeklyReset || "";
-
-    if (currentDayOfWeek === 1 && lastWeeklyReset !== today) {
-        const weeklyTasks = currentGameState.tasks.filter(t => t.frequency === 'weekly');
-        weeklyTasks.forEach(t => {
-            if (!t.completed) {
-                const pen = t.penalty || 8;
-                newLife = Math.max(0, newLife - pen);
-            }
-        });
-        // Reset tareas semanales (incluyendo currentCount para repetibles)
-        newTasks.forEach(t => {
-            if (t.frequency === 'weekly') {
-                t.completed = false;
-                t.failed = false;
-                if (t.targetCount && t.targetCount > 1) t.currentCount = 0;
-            }
-        });
-    }
-
-    // --- GENERAR REPORTE ---
-    const totalDamageTaken = currentGameState.life - newLife;
-    let report = null;
-
-    if (totalDamageTaken > 0) {
-        report = {
-            damage: totalDamageTaken,
-            missedCount: Math.ceil(totalDamageTaken / 2), // Estimado
-            date: lastLogin
-        };
-    }
-
-    const newState = {
-        ...currentGameState,
-        life: newLife,
-        tasks: newTasks,
-        lastLoginDate: today,
-        history: newHistory
+    const ended = {
+        daily: lastLogin < today,
+        weekly: (state.lastWeeklyReset || getWeekStart(lastLogin)) < getWeekStart(today),
+        monthly: (state.lastMonthlyReset || getMonthStart(lastLogin)) < getMonthStart(today)
     };
 
-    return { newState, report };
+    if (!isLegacy && !ended.daily && !ended.weekly && !ended.monthly) return null;
+
+    const newState = {
+        ...stampCurrentPeriod(state, today),
+        tasks: state.tasks.map(t => (ended[getFrequency(t)] ? resetTask(t) : t))
+    };
+
+    if (isLegacy) return { newState, report: null };
+
+    // Las misiones de áreas desactivadas no se ven, así que tampoco hacen daño
+    const activeTasks = filterActiveTasks(state.tasks, state.categories);
+    const hasDailyTasks = activeTasks.some(t => getFrequency(t) === "daily");
+    const history = { ...state.history };
+
+    let { life, categories } = state;
+    let streak = state.streak || 0;
+    let isPerfect = false;
+    const totals = { damage: 0, xpLost: 0, missedCount: 0, streakBonus: 0 };
+
+    // Cerramos uno por uno los días desde el último login hasta ayer
+    for (let day = lastLogin; day < today && life > 0; day = getNextDay(day)) {
+        const missed = activeTasks.filter(t => isMissedOn(t, day, lastLogin));
+        const failed = activeTasks.filter(t => wasFailedOn(t, day, lastLogin));
+
+        // Lo fallado a mano ya se descontó en su momento, pero cuenta para el tope
+        const manualDamage = getManualDamage(state.tasks, day);
+        const fullDamage = missed.reduce((sum, t) => sum + getTaskDamage(t, categories), 0);
+        const damage = Math.min(life, fullDamage, Math.max(0, MAX_DAMAGE_PER_DAY - manualDamage));
+        life -= damage;
+
+        for (const task of missed) {
+            const xpBefore = categories[task.category].xp;
+            categories = changeXp(categories, task.category, -(task.reward || 10));
+            totals.xpLost += xpBefore - categories[task.category].xp;
+        }
+
+        totals.damage += damage;
+        totals.missedCount += missed.length;
+        isPerfect = hasDailyTasks && missed.length === 0 && failed.length === 0;
+
+        if (isPerfect) {
+            streak += 1;
+            if (streak % STREAK_RULES.days === 0) {
+                const healed = Math.min(MAX_LIFE - life, STREAK_RULES.life);
+                life += healed;
+                totals.streakBonus += healed;
+            }
+            history[day] = { status: "perfect", damage: 0, date: day };
+        } else if (missed.length > 0 || failed.length > 0) {
+            streak = 0;
+            history[day] = { status: "failed", damage: damage + manualDamage, date: day };
+        }
+    }
+
+    return {
+        newState: { ...newState, life, categories, streak, history },
+        report: totals.missedCount > 0 || isPerfect ? { ...totals, date: lastLogin, streak } : null
+    };
 };

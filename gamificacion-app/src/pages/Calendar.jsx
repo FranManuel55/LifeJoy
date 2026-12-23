@@ -1,13 +1,21 @@
 import { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Calendar as CalIcon, CheckCircle2, XCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import Page from '../components/ui/Page';
 import { useGame } from '../context/GameContext';
+import { filterActiveTasks } from '../utils/gameMechanics';
 
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
+const DAY_STYLES = {
+    perfect: 'bg-emerald-500/20 text-emerald-300 ring-1 ring-inset ring-emerald-500/30',
+    failed: 'bg-red-500/15 text-red-300 ring-1 ring-inset ring-red-500/25',
+    'in-progress': 'bg-gold-400/15 text-gold-300',
+};
+
 const Calendar = () => {
     const { gameState } = useGame();
-    const { history = {}, tasks = [] } = gameState;
+    const { history = {}, tasks = [], categories } = gameState;
 
     const [currentDate, setCurrentDate] = useState(new Date());
 
@@ -29,10 +37,11 @@ const Calendar = () => {
 
     // Compute today's live status from current tasks
     const todayLiveStatus = useMemo(() => {
-        const dailyTasks = tasks.filter(t => t.frequency === 'daily' || !t.frequency);
+        const dailyTasks = filterActiveTasks(tasks, categories)
+            .filter(t => t.frequency === 'daily' || !t.frequency);
         if (dailyTasks.length === 0) return null;
 
-        const completedCount = dailyTasks.filter(t => t.completed).length;
+        const completedCount = dailyTasks.filter(t => t.completed && !t.failed).length;
         const failedCount = dailyTasks.filter(t => t.failed).length;
         const totalCount = dailyTasks.length;
 
@@ -48,7 +57,7 @@ const Calendar = () => {
             total: totalCount,
             failed: failedCount,
         };
-    }, [tasks]);
+    }, [tasks, categories]);
 
     // Build effective history: stored history + live today
     const getEffectiveDay = (dateKey) => {
@@ -75,128 +84,76 @@ const Calendar = () => {
         }
     }
 
+    // Detalle debajo del número: así se ve también en celular, donde no hay hover
+    const renderDetail = (dayData) => {
+        if (dayData?.status === 'perfect') return <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="Día perfecto" />;
+        if (dayData?.status === 'in-progress') return `${dayData.completed}/${dayData.total}`;
+        if (dayData?.damage > 0) return <span aria-label={`${dayData.damage} de daño`}>−{dayData.damage}</span>;
+        return null;
+    };
+
     return (
-        <div className="min-h-screen bg-[#0a0e1a] p-4 md:p-8 pb-32 text-white overflow-y-auto">
-            <div className="max-w-4xl mx-auto">
-
-                {/* Header */}
-                <div className="mb-6 flex items-center justify-center gap-3">
-                    <CalIcon className="w-8 h-8 text-cyan-400" />
-                    <h1 className="text-3xl font-extrabold text-white tracking-tight">
-                        Historial
-                    </h1>
-                </div>
-
-                {/* Calendar Card */}
-                <div className="bg-gray-900 border border-white/[0.06] rounded-2xl p-5">
-
-                    {/* Month Nav */}
-                    <div className="flex items-center justify-between mb-6">
-                        <button onClick={handlePrevMonth} className="p-2 hover:bg-white/10 rounded-lg transition-colors">
-                            <ChevronLeft />
-                        </button>
-                        <h2 className="text-xl font-bold">
-                            {MONTHS[month]} <span className="text-gray-500 text-base ml-1">{year}</span>
-                        </h2>
-                        <button onClick={handleNextMonth} className="p-2 hover:bg-white/10 rounded-lg transition-colors">
-                            <ChevronRight />
-                        </button>
-                    </div>
-
-                    {/* Stats Summary */}
-                    <div className="flex gap-3 mb-6">
-                        <div className="flex-1 bg-green-950/40 border border-green-900/40 rounded-xl p-3.5 flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <CheckCircle2 className="text-green-400 w-4 h-4" />
-                                <span className="text-xs text-green-300 font-medium">Perfectos</span>
-                            </div>
-                            <span className="text-xl font-black text-green-400">{perfectDays}</span>
-                        </div>
-                        <div className="flex-1 bg-red-950/40 border border-red-900/40 rounded-xl p-3.5 flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <XCircle className="text-red-400 w-4 h-4" />
-                                <span className="text-xs text-red-300 font-medium">Fallidos</span>
-                            </div>
-                            <span className="text-xl font-black text-red-400">{failedDays}</span>
-                        </div>
-                    </div>
-
-                    {/* Days Header */}
-                    <div className="grid grid-cols-7 mb-3 text-center">
-                        {DAYS.map(d => (
-                            <div key={d} className="text-gray-600 text-xs font-semibold uppercase tracking-wider py-2">
-                                {d}
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Grid */}
-                    <div className="grid grid-cols-7 gap-1.5 md:gap-3">
-                        {/* Empty slots */}
-                        {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-                            <div key={`empty-${i}`} className="aspect-square"></div>
-                        ))}
-
-                        {/* Days */}
-                        {Array.from({ length: daysInMonth }).map((_, i) => {
-                            const day = i + 1;
-                            const dateKey = getDateKey(day);
-                            const dayData = getEffectiveDay(dateKey);
-                            const isToday = dateKey === todayKey;
-                            const isFuture = dateKey > todayKey;
-
-                            return (
-                                <div
-                                    key={day}
-                                    className={`
-                                        aspect-square rounded-xl flex flex-col items-center justify-center relative transition-all group
-                                        ${isFuture ? 'bg-gray-900/30 border border-white/[0.02]' :
-                                            isToday
-                                                ? 'bg-amber-500/10 border-2 border-amber-500/40 ring-1 ring-amber-500/20'
-                                                : 'bg-gray-800/50 border border-white/[0.04]'}
-                                        ${dayData?.status === 'perfect' ? '!bg-green-500/15 !border-green-500/40' : ''}
-                                        ${dayData?.status === 'failed' ? '!bg-red-500/15 !border-red-500/40' : ''}
-                                        ${dayData?.status === 'in-progress' && isToday ? '!bg-amber-500/15 !border-amber-500/40' : ''}
-                                    `}
-                                >
-                                    <span className={`text-sm font-semibold
-                                        ${isFuture ? 'text-gray-700' :
-                                            isToday ? 'text-white' : 'text-gray-500'}
-                                        ${dayData ? '!text-white' : ''}`}>
-                                        {day}
-                                    </span>
-
-                                    {/* Status Dot */}
-                                    {dayData && (
-                                        <div className={`mt-0.5 w-1.5 h-1.5 rounded-full
-                                            ${dayData.status === 'perfect' ? 'bg-green-400' :
-                                                dayData.status === 'in-progress' ? 'bg-amber-400' :
-                                                    'bg-red-500'}`}
-                                        />
-                                    )}
-
-                                    {/* Tooltip: past damage */}
-                                    {dayData?.damage > 0 && (
-                                        <div className="absolute opacity-0 group-hover:opacity-100 -top-8 bg-red-600 text-white text-xs px-2 py-1 rounded-lg pointer-events-none transition-opacity whitespace-nowrap z-20">
-                                            -{dayData.damage} HP
-                                        </div>
-                                    )}
-
-                                    {/* Tooltip: today's progress */}
-                                    {isToday && todayLiveStatus && (
-                                        <div className="absolute opacity-0 group-hover:opacity-100 -top-8 bg-gray-800 text-white text-xs px-2 py-1 rounded-lg pointer-events-none transition-opacity whitespace-nowrap z-20 border border-white/10">
-                                            {todayLiveStatus.completed}/{todayLiveStatus.total} misiones
-                                        </div>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                </div>
+        <Page title="Historial" width="max-w-2xl">
+            <div className="mb-4 grid grid-cols-2 gap-3">
+                <Stat value={perfectDays} label={perfectDays === 1 ? "día perfecto" : "días perfectos"} color="text-emerald-400" />
+                <Stat value={failedDays} label={failedDays === 1 ? "día con daño" : "días con daño"} color="text-red-400" />
             </div>
-        </div>
+
+            <section className="panel p-3 sm:p-6">
+                <div className="mb-4 flex items-center justify-between">
+                    <button onClick={handlePrevMonth} className="icon-btn" aria-label="Mes anterior">
+                        <ChevronLeft />
+                    </button>
+                    <h2 className="font-display text-xl font-bold text-white">
+                        {MONTHS[month]} <span className="text-slate-400">{year}</span>
+                    </h2>
+                    <button onClick={handleNextMonth} className="icon-btn" aria-label="Mes siguiente">
+                        <ChevronRight />
+                    </button>
+                </div>
+
+                <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-slate-400">
+                    {DAYS.map(d => <div key={d} className="py-2">{d}</div>)}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                    {Array.from({ length: firstDayOfMonth }).map((_, i) => <div key={`empty-${i}`} />)}
+
+                    {Array.from({ length: daysInMonth }).map((_, i) => {
+                        const day = i + 1;
+                        const dateKey = getDateKey(day);
+                        const dayData = getEffectiveDay(dateKey);
+                        const isToday = dateKey === todayKey;
+                        const isFuture = dateKey > todayKey;
+
+                        return (
+                            <div
+                                key={day}
+                                aria-current={isToday ? "date" : undefined}
+                                className={`flex aspect-square flex-col items-center justify-center rounded-xl
+                                    ${DAY_STYLES[dayData?.status] || (isFuture ? 'text-slate-600' : 'bg-white/[0.04] text-slate-400')}
+                                    ${isToday ? '!ring-2 !ring-gold-400' : ''}`}
+                            >
+                                <span className={`font-display text-base font-bold leading-tight ${dayData || isToday ? 'text-white' : ''}`}>
+                                    {day}
+                                </span>
+                                <span className="flex h-4 items-center text-[11px] font-semibold leading-none">
+                                    {renderDetail(dayData)}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+            </section>
+        </Page>
     );
 };
+
+const Stat = ({ value, label, color }) => (
+    <div className="panel flex items-baseline gap-2 px-4 py-3">
+        <span className={`font-display text-3xl font-bold ${color}`}>{value}</span>
+        <span className="text-sm text-slate-400">{label}</span>
+    </div>
+);
 
 export default Calendar;

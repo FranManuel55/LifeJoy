@@ -1,79 +1,37 @@
 import { Link, useLocation } from "react-router-dom";
 import { Home, Target, Heart, Calendar, Gift } from "lucide-react";
 import { useGame } from "../context/GameContext";
+import { lifeAccent, isLifeCritical } from "../utils/theme";
+import RingGauge from "./ui/RingGauge";
 
 const BottomNavbar = () => {
-    const location = useLocation();
-    const { gameState } = useGame();
-    const { life } = gameState;
-
-    const isActive = (path) => location.pathname === path;
-
-    const NAV_COLOR = "#111827";
+    const { pathname } = useLocation();
+    const { life } = useGame().gameState;
 
     return (
-        <div className="fixed bottom-0 left-0 w-full z-50 px-4 pb-4">
-            <div className="mx-auto max-w-md relative h-24">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 bg-gradient-to-t from-ink-950 via-ink-950/80 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-14">
+            <nav
+                aria-label="Principal"
+                className="panel pointer-events-auto relative mx-auto flex h-16 max-w-md items-center !bg-ink-800/95 backdrop-blur"
+            >
+                <NavItem to="/" icon={Home} label="Inicio" active={pathname === "/"} />
+                <NavItem to="/missions" icon={Target} label="Misiones" active={pathname === "/missions"} />
 
-                {/* ── Life Circle ── */}
-                <div className="absolute left-1/2 -translate-x-1/2 top-0 z-20">
-                    <div className="relative w-16 h-16 rounded-full p-[3px] bg-gradient-to-br from-red-500 to-rose-600 shadow-[0_0_20px_rgba(239,68,68,0.3)]">
-                        <div className="w-full h-full rounded-full bg-gray-900 flex flex-col items-center justify-center">
-                            <Heart className="w-5 h-5 text-red-500 fill-red-500" />
-                            <span className="text-white font-black text-sm leading-none mt-0.5">{life}</span>
-                        </div>
+                {/* Medidor de vida */}
+                <div className="w-20 shrink-0">
+                    <div className="absolute -top-7 left-1/2 -translate-x-1/2 rounded-full bg-ink-950 p-1.5" style={lifeAccent(life)}>
+                        <RingGauge value={life} size={68} stroke={5} role="img" aria-label={`Vida: ${life} de 100`}>
+                            <div className="flex flex-col items-center">
+                                <Heart className={`h-5 w-5 fill-accent text-accent ${isLifeCritical(life) ? "animate-heartbeat" : ""}`} />
+                                <span className="mt-0.5 font-display text-base font-bold leading-none text-white">{life}</span>
+                            </div>
+                        </RingGauge>
                     </div>
                 </div>
 
-                {/* ── Navbar background (SVG with smooth notch) ── */}
-                <svg
-                    className="absolute bottom-0 left-0 w-full"
-                    style={{ height: '64px' }}
-                    viewBox="0 0 448 64"
-                    preserveAspectRatio="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                >
-                    <path
-                        d={`
-                            M 16,0
-                            L 170,0
-                            C 185,0 195,36 224,36
-                            C 253,36 263,0 278,0
-                            L 432,0
-                            Q 448,0 448,16
-                            L 448,48
-                            Q 448,64 432,64
-                            L 16,64
-                            Q 0,64 0,48
-                            L 0,16
-                            Q 0,0 16,0
-                            Z
-                        `}
-                        fill={NAV_COLOR}
-                        stroke="rgba(255,255,255,0.06)"
-                        strokeWidth="1"
-                    />
-                </svg>
-
-                {/* ── Nav items ── */}
-                <div className="absolute bottom-0 left-0 w-full flex items-center z-10" style={{ height: '64px' }}>
-
-                    {/* Inicio */}
-                    <NavItem to="/" icon={Home} label="Inicio" active={isActive('/')} />
-
-                    {/* Misiones */}
-                    <NavItem to="/missions" icon={Target} label="Misiones" active={isActive('/missions')} />
-
-                    {/* Center spacer */}
-                    <div className="w-20 shrink-0" />
-
-                    {/* Recompensas */}
-                    <NavItem to="/rewards" icon={Gift} label="Premios" active={isActive('/rewards')} />
-
-                    {/* Historial */}
-                    <NavItem to="/calendar" icon={Calendar} label="Historial" active={isActive('/calendar')} />
-                </div>
-            </div>
+                <NavItem to="/rewards" icon={Gift} label="Premios" active={pathname === "/rewards"} />
+                <NavItem to="/calendar" icon={Calendar} label="Historial" active={pathname === "/calendar"} />
+            </nav>
         </div>
     );
 };
@@ -81,17 +39,13 @@ const BottomNavbar = () => {
 const NavItem = ({ to, icon: Icon, label, active }) => (
     <Link
         to={to}
-        className={`flex-1 flex flex-col items-center gap-1 py-3 relative no-underline transition-all duration-200
-            ${active ? 'text-amber-400' : 'text-gray-500 hover:text-gray-300'}`}
+        aria-current={active ? "page" : undefined}
+        className={`flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-xl transition-colors
+            ${active ? "text-gold-400" : "text-slate-400 hover:text-white"}`}
     >
-        {active && <ActiveIndicator />}
-        <Icon className={`w-5 h-5 transition-all duration-200 ${active ? 'scale-110' : ''}`} />
-        <span className="text-[9px] font-bold tracking-wider uppercase">{label}</span>
+        <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
+        <span className="text-[11px] font-semibold">{label}</span>
     </Link>
-);
-
-const ActiveIndicator = () => (
-    <div className="absolute bottom-1 left-1/2 -translate-x-1/2 w-5 h-[3px] rounded-full bg-amber-400" />
 );
 
 export default BottomNavbar;

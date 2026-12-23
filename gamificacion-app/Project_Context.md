@@ -13,6 +13,14 @@ Transforma la rutina en una aventura donde el usuario es el protagonista.
 
 ## ⚙️ 2. Mecánicas de Juego (Core Loop)
 
+> **Reglas vigentes:** los valores que usa la app están en `src/utils/gameRules.js`. Si este documento y ese archivo no coinciden, vale el archivo. Decisiones que completan el diseño original:
+> *   Olvidar una misión cuesta lo mismo que marcarla como fallada (vida **y** XP).
+> *   Ningún día puede quitar más de **25 de vida**, sumando fallos y olvidos.
+> *   Una semanal o mensual creada con el período empezado no hace daño hasta el siguiente.
+> *   Con Salud en nivel 6 o más, cada misión da **+1 de vida** extra (reemplaza al +10%, que se perdía al redondear).
+> *   Cada 7 días perfectos seguidos: **+5 de vida**.
+> *   Las semanales repetibles valen lo mismo que las semanales comunes (+40 XP, −8).
+
 ### 2.1 Sistema de Vida (HP)
 El indicador principal de bienestar.
 *   **Rango**: 0 - 100 HP.

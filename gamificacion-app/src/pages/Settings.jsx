@@ -1,37 +1,22 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, X, ChevronRight, LogOut, Layers } from 'lucide-react';
+import { BookOpenText, ChevronRight, LogOut, Layers } from 'lucide-react';
+import Page from '../components/ui/Page';
+import GameGuide from '../components/tutorial/GameGuide';
+import Intro from '../components/tutorial/Intro';
 import { useGame } from '../context/GameContext';
 import { useAuth } from '../context/AuthContext';
 import { CATEGORY_CONFIG } from '../utils/constants';
-
-const COLOR_VARIANTS = {
-    blue: { bg: 'bg-blue-500/15', text: 'text-blue-400', toggle: 'bg-blue-500', icon: 'text-blue-500' },
-    red: { bg: 'bg-red-500/15', text: 'text-red-400', toggle: 'bg-red-500', icon: 'text-red-500' },
-    amber: { bg: 'bg-amber-500/15', text: 'text-amber-400', toggle: 'bg-amber-500', icon: 'text-amber-500' },
-    emerald: { bg: 'bg-emerald-500/15', text: 'text-emerald-400', toggle: 'bg-emerald-500', icon: 'text-emerald-500' },
-    violet: { bg: 'bg-violet-500/15', text: 'text-violet-400', toggle: 'bg-violet-500', icon: 'text-violet-500' },
-    cyan: { bg: 'bg-cyan-500/15', text: 'text-cyan-400', toggle: 'bg-cyan-500', icon: 'text-cyan-500' },
-    gray: { bg: 'bg-gray-800', text: 'text-gray-400', toggle: 'bg-gray-700', icon: 'text-gray-500' }
-};
+import { categoryAccent } from '../utils/theme';
 
 const Settings = () => {
     const navigate = useNavigate();
     const [currentView, setCurrentView] = useState('main');
+    const [isIntroOpen, setIsIntroOpen] = useState(false);
 
-    const gameContext = useGame();
+    const { gameState, toggleCategory } = useGame();
     const { logout } = useAuth();
-
-    if (!gameContext) {
-        return (
-            <div className="min-h-screen bg-[#0a0e1a] text-white flex items-center justify-center">
-                <p>Error: Game Context Not Loaded</p>
-            </div>
-        );
-    }
-
-    const { gameState, toggleCategory } = gameContext;
-    const categories = gameState?.categories || {};
+    const { categories } = gameState;
 
     const handleLogout = async () => {
         try {
@@ -43,124 +28,116 @@ const Settings = () => {
     };
 
     const goBack = () => {
-        if (currentView === 'categories') {
-            setCurrentView('main');
-        } else {
+        if (currentView === 'main') {
             navigate('/');
+        } else {
+            setCurrentView('main');
         }
     };
 
     const renderMainMenu = () => (
-        <div className="space-y-3 animate-fade-in">
+        <div className="space-y-3">
             <button
                 onClick={() => setCurrentView('categories')}
-                className="w-full flex items-center justify-between p-4 rounded-xl bg-gray-900 border border-white/[0.06] hover:bg-gray-800 transition-all group"
+                className="panel flex w-full items-center gap-4 p-4 text-left transition-colors hover:!bg-ink-700"
             >
-                <div className="flex items-center gap-4">
-                    <div className="p-2.5 rounded-lg bg-violet-500/15 text-violet-400 group-hover:scale-105 transition-transform">
-                        <Layers size={22} />
-                    </div>
-                    <div className="text-left">
-                        <h3 className="text-base font-bold text-white">Áreas de Vida</h3>
-                        <p className="text-sm text-gray-500">Activa o desactiva tus categorías</p>
-                    </div>
+                <div className="accent-tile h-11 w-11">
+                    <Layers className="h-5 w-5" />
                 </div>
-                <ChevronRight className="text-gray-600 group-hover:text-white group-hover:translate-x-1 transition-all" />
+                <div className="flex-1">
+                    <h2 className="font-semibold text-white">Áreas de vida</h2>
+                    <p className="text-sm text-slate-400">Elige en cuáles quieres enfocarte</p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
+            </button>
+
+            <button
+                onClick={() => setCurrentView('guide')}
+                style={{ "--accent": "96 165 250" }}
+                className="panel flex w-full items-center gap-4 p-4 text-left transition-colors hover:!bg-ink-700"
+            >
+                <div className="accent-tile h-11 w-11">
+                    <BookOpenText className="h-5 w-5" />
+                </div>
+                <div className="flex-1">
+                    <h2 className="font-semibold text-white">Cómo se juega</h2>
+                    <p className="text-sm text-slate-400">Introducción, videos y todas las reglas</p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
             </button>
 
             <button
                 onClick={handleLogout}
-                className="w-full flex items-center justify-between p-4 rounded-xl bg-red-950/30 border border-red-900/30 hover:bg-red-950/50 transition-all group mt-6"
+                style={{ "--accent": "248 113 113" }}
+                className="panel flex w-full items-center gap-4 p-4 text-left transition-colors hover:!bg-red-950/40"
             >
-                <div className="flex items-center gap-4">
-                    <div className="p-2.5 rounded-lg bg-red-500/15 text-red-500 group-hover:scale-105 transition-transform">
-                        <LogOut size={22} />
-                    </div>
-                    <div className="text-left">
-                        <h3 className="text-base font-bold text-red-400">Cerrar Sesión</h3>
-                        <p className="text-sm text-red-300/40">Salir de tu cuenta actual</p>
-                    </div>
+                <div className="accent-tile h-11 w-11">
+                    <LogOut className="h-5 w-5" />
                 </div>
+                <h2 className="font-semibold text-red-300">Cerrar sesión</h2>
             </button>
         </div>
     );
 
     const renderCategories = () => (
-        <div className="space-y-3 animate-fade-in">
-            <div className="mb-5 p-4 rounded-xl bg-blue-950/30 border border-blue-900/30 flex gap-3">
-                <span className="text-lg">💡</span>
-                <p className="text-blue-200/70 text-sm leading-relaxed">
-                    Desactivar una categoría ocultará sus misiones, pero
-                    <span className="font-bold text-white"> NO borrará tu progreso</span>.
-                </p>
-            </div>
-
+        <div className="panel divide-y divide-white/[0.06]">
             {Object.entries(categories).map(([key, data]) => {
                 const config = CATEGORY_CONFIG[key];
                 if (!config) return null;
 
                 const isActive = data.isActive !== false;
-                const Icon = config.icon || Check;
-                const colorKey = config.color || 'gray';
-                const styles = COLOR_VARIANTS[colorKey] || COLOR_VARIANTS.gray;
+                const Icon = config.icon;
 
                 return (
-                    <div
+                    <button
                         key={key}
+                        role="switch"
+                        aria-checked={isActive}
                         onClick={() => toggleCategory(key)}
-                        className={`
-                            group flex items-center justify-between p-4 rounded-xl border transition-all duration-200 cursor-pointer
-                            ${isActive
-                                ? 'bg-gray-900 border-white/[0.06] hover:bg-gray-800'
-                                : 'bg-gray-950 border-white/[0.03] opacity-50 hover:opacity-70'
-                            }
-                        `}
+                        style={categoryAccent(key)}
+                        className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-white/[0.03]"
                     >
-                        <div className="flex items-center gap-3">
-                            <div className={`p-2.5 rounded-lg transition-colors ${styles.bg} ${styles.text}`}>
-                                {Icon && <Icon size={18} />}
-                            </div>
-                            <h3 className={`font-bold ${isActive ? 'text-white' : 'text-gray-500'}`}>
-                                {config.label || data.label}
-                            </h3>
+                        <div className={`accent-tile h-11 w-11 transition-opacity ${isActive ? '' : 'opacity-40'}`}>
+                            <Icon className="h-5 w-5" />
                         </div>
-
-                        <div className={`w-11 h-6 rounded-full transition-colors relative ${isActive ? styles.toggle : 'bg-gray-700'}`}>
-                            <div className={`
-                                absolute top-1 left-1 w-4 h-4 rounded-full bg-white shadow-sm transition-transform duration-300 flex items-center justify-center
-                                ${isActive ? 'translate-x-5' : 'translate-x-0'}
-                            `}>
-                                {isActive ? <Check size={10} className={styles.icon} /> : <X size={10} className="text-gray-500" />}
-                            </div>
+                        <div className="flex-1">
+                            <h2 className={`font-semibold ${isActive ? 'text-white' : 'text-slate-400'}`}>{config.label}</h2>
+                            <p className="text-sm text-slate-400">{config.description}</p>
                         </div>
-                    </div>
+                        <span className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${isActive ? 'bg-accent' : 'bg-white/15'}`}>
+                            <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${isActive ? 'translate-x-5' : ''}`} />
+                        </span>
+                    </button>
                 );
             })}
         </div>
     );
 
-    return (
-        <div className="min-h-screen bg-[#0a0e1a] p-6 pb-32">
-            {/* Header */}
-            <div className="max-w-md mx-auto mb-6 flex items-center relative">
-                <button
-                    onClick={goBack}
-                    className="absolute left-0 p-2.5 rounded-lg bg-gray-900 border border-white/[0.06] hover:bg-gray-800 transition-colors z-10"
-                >
-                    <ArrowLeft className="text-white w-5 h-5" />
-                </button>
-                <div className="w-full text-center">
-                    <h1 className="text-2xl font-bold text-white">
-                        {currentView === 'main' ? 'Configuración' : 'Áreas'}
-                    </h1>
-                </div>
-            </div>
+    if (isIntroOpen) {
+        return <Intro onFinish={() => setIsIntroOpen(false)} finishLabel="Volver a la guía" />;
+    }
 
-            {/* Content */}
-            <div className="max-w-md mx-auto">
-                {currentView === 'main' ? renderMainMenu() : renderCategories()}
-            </div>
-        </div>
+    const views = {
+        main: {
+            title: 'Configuración',
+            content: renderMainMenu,
+        },
+        categories: {
+            title: 'Áreas de vida',
+            subtitle: 'Al desactivar un área se ocultan sus misiones, pero conservas tu progreso.',
+            content: renderCategories,
+        },
+        guide: {
+            title: 'Cómo se juega',
+            content: () => <GameGuide onPlayIntro={() => setIsIntroOpen(true)} />,
+        },
+    };
+    const { title, subtitle, content } = views[currentView];
+
+    return (
+        <Page key={currentView} title={title} subtitle={subtitle} onBack={goBack} width="max-w-lg">
+            {content()}
+        </Page>
     );
 };
 

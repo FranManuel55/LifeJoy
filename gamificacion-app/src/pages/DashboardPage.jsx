@@ -3,8 +3,7 @@ import { useGame } from "../context/GameContext";
 import { useAuth } from "../context/AuthContext";
 import {
   calculateTotalXp,
-  calculateAverageLevel,
-  calculateProgressToNextLevel
+  calculateGlobalLevel
 } from "../utils/gameMechanics";
 
 /**
@@ -12,30 +11,20 @@ import {
  * El container (Brain) prepara los datos y se los pasa al Presenter (Body).
  */
 export default function DashboardPage() {
-  const { gameState, loadingGame } = useGame();
+  const { gameState } = useGame();
   const { user, logout } = useAuth();
-  const { life, categories } = gameState;
-
-  if (loadingGame) {
-    return (
-      <div className="min-h-screen bg-[#0a0e1a] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-amber-500"></div>
-        <span className="ml-3 text-white font-medium">Cargando tu progreso...</span>
-      </div>
-    );
-  }
+  const { life, categories, streak } = gameState;
 
   // 1. Calculamos los datos
   const totalXp = calculateTotalXp(categories);
-  const averageLevel = calculateAverageLevel(categories);
   // OJO: PlayerCard espera "experience" como porcentaje (0-100) para la barra
-  const progressPercent = calculateProgressToNextLevel(totalXp, averageLevel);
+  const { level, progress } = calculateGlobalLevel(categories);
 
   // 2. Preparamos el objeto para PlayerCard
   // Nota: PlayerCard usa { player.level, player.experience (%), player.points }
   const playerData = {
-    level: averageLevel,
-    experience: progressPercent,
+    level,
+    experience: progress,
     points: totalXp
   };
 
@@ -45,6 +34,7 @@ export default function DashboardPage() {
       user={user}
       playerData={playerData}
       life={life}
+      streak={streak}
       categories={categories}
       onLogout={logout}
     />

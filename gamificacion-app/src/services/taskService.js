@@ -3,7 +3,9 @@
  * Servicio que encapsula toda la lógica de negocio para las misiones/tareas.
  * Cada función recibe el estado actual y retorna el nuevo estado (puro, sin side-effects).
  */
-import { calculateLevelFromXp, calculatePenalty } from "../utils/gameMechanics";
+import { calculateLevelFromXp, changeXp, getLifeReward, getTaskDamage } from "../utils/gameMechanics.js";
+import { MAX_DAMAGE_PER_DAY, MAX_LIFE, getFrequency } from "../utils/gameRules.js";
+import { getTodayKey } from "../utils/dates.js";
 
 /**
  * Procesa el toggle de completar/desmarcar una tarea.
@@ -28,9 +30,12 @@ export const processTaskCompletion = (gameState, taskId, taskCategory, xpReward,
     }
 
     // --- LÓGICA DE XP ---
-    const multiplier = isCompleting ? 1 : -1;
-    const currentCategoryState = gameState.categories[taskCategory];
-    const newXp = Math.max(0, currentCategoryState.xp + (xpReward * multiplier));
+    // Al desmarcar revertimos lo que se otorgó en su momento, no los valores
+    // actuales: la misión pudo editarse después de completarla.
+    const xpCategory = isCompleting ? taskCategory : (task.xpCategory ?? taskCategory);
+    const xpChange = isCompleting ? xpReward : -(task.xpGained ?? xpReward);
+    const currentCategoryState = gameState.categories[xpCategory];
+    const newXp = Math.max(0, currentCategoryState.xp + xpChange);
     const newLevel = calculateLevelFromXp(newXp);
 
     // --- DETECCIÓN DE LEVEL UP ---
@@ -48,7 +53,9 @@ export const processTaskCompletion = (gameState, taskId, taskCategory, xpReward,
         t.id === taskId ? {
             ...t,
             completed: isCompleting,
-            lifeGained: isCompleting ? actualLifeGained : 0
+            lifeGained: isCompleting ? actualLifeGained : 0,
+            xpGained: isCompleting ? xpReward : 0,
+            xpCategory
         } : t
     );
 
@@ -58,7 +65,7 @@ export const processTaskCompletion = (gameState, taskId, taskCategory, xpReward,
         tasks: newTasks,
         categories: {
             ...gameState.categories,
-            [taskCategory]: {
+            [xpCategory]: {
                 ...currentCategoryState,
                 xp: newXp,
                 level: newLevel
@@ -92,11 +99,7 @@ export const processRepeatableProgress = (gameState, taskId) => {
 
     if (justCompleted) {
         // Auto-completar: dar recompensas completas
-        let lifeReward = 1;
-        if (task.frequency === 'weekly') lifeReward = 3;
-        if (task.frequency === 'monthly') lifeReward = 8;
-
-        const potentialLife = gameState.life + lifeReward;
+        const potentialLife = gameState.life + getLifeReward(task, gameState.categories);
         newLife = Math.min(100, potentialLife);
         actualLifeGained = newLife - gameState.life;
 
@@ -119,7 +122,8 @@ export const processRepeatableProgress = (gameState, taskId) => {
             ...t,
             currentCount: newCount,
             completed: justCompleted,
-            lifeGained: justCompleted ? actualLifeGained : 0
+            lifeGained: justCompleted ? actualLifeGained : 0,
+            ...(justCompleted ? { xpGained: task.reward || 10, xpCategory: task.category } : {})
         } : t
     );
 
@@ -148,17 +152,18 @@ export const processRepeatableProgress = (gameState, taskId) => {
  */
 export const undoRepeatableProgress = (gameState, taskId) => {
     const task = gameState.tasks.find(t => t.id === taskId);
-    if (!task || !task.targetCount || task.currentCount === 0) return { newState: gameState };
+    if (!task || !task.targetCount || (!task.completed && !task.currentCount)) return { newState: gameState };
 
     if (task.failed) return { newState: gameState };
 
     const wasCompleted = task.completed;
-    const newCount = task.currentCount - 1;
+    const newCount = Math.max(0, (task.currentCount || 0) - 1);
 
+    const xpCategory = wasCompleted ? (task.xpCategory ?? task.category) : task.category;
+    const currentCategoryState = gameState.categories[xpCategory];
     let newLife = gameState.life;
-    let newXp = gameState.categories[task.category].xp;
-    let newLevel = gameState.categories[task.category].level;
-    const currentCategoryState = gameState.categories[task.category];
+    let newXp = currentCategoryState.xp;
+    let newLevel = currentCategoryState.level;
 
     if (wasCompleted) {
         // Revertir recompensas de vida
@@ -166,7 +171,7 @@ export const undoRepeatableProgress = (gameState, taskId) => {
         newLife = Math.max(0, gameState.life - lifeToRevert);
 
         // Revertir XP
-        const xpToRevert = task.reward || 10;
+        const xpToRevert = task.xpGained ?? (task.reward || 10);
         newXp = Math.max(0, currentCategoryState.xp - xpToRevert);
         newLevel = calculateLevelFromXp(newXp);
     }
@@ -187,7 +192,7 @@ export const undoRepeatableProgress = (gameState, taskId) => {
         ...(wasCompleted ? {
             categories: {
                 ...gameState.categories,
-                [task.category]: {
+                [xpCategory]: {
                     ...currentCategoryState,
                     xp: newXp,
                     level: newLevel
@@ -199,42 +204,41 @@ export const undoRepeatableProgress = (gameState, taskId) => {
     return { newState };
 };
 
+/** Vida que ya quitaron en un día las misiones marcadas como falladas. */
+export const getManualDamage = (tasks, day) => (
+    tasks.reduce((sum, t) => sum + (t.failed && t.failedOn === day ? t.lifeLost || 0 : 0), 0)
+);
+
 /**
- * Procesa el fallo de una tarea.
- * Aplica penalización de vida según las reglas del juego.
- * Retorna el nuevo gameState actualizado.
+ * Marca una misión como fallada, o la desmarca si ya lo estaba.
+ * Fallar quita vida (hasta el tope diario) y la XP que habría dado la misión.
  */
-export const processTaskFailure = (gameState, taskId, taskCategory, lifePenalty) => {
+export const processTaskFailure = (gameState, taskId, today = getTodayKey()) => {
     const task = gameState.tasks.find(t => t.id === taskId);
     if (!task) return gameState;
 
-    const isFailing = !task.failed;
-    let newLife = gameState.life;
+    const updateTask = (changes) => gameState.tasks.map(t => (t.id === taskId ? { ...t, ...changes } : t));
 
-    if (isFailing) {
-        const baseDamage = lifePenalty;
-        const damage = calculatePenalty(baseDamage, taskCategory, gameState.categories);
-        newLife = Math.max(0, gameState.life - damage);
-    } else {
-        const damageToRevert = task.lifeLost !== undefined ? task.lifeLost : 0;
-        newLife = Math.min(100, gameState.life + damageToRevert);
+    if (task.failed) {
+        return {
+            ...gameState,
+            life: Math.min(MAX_LIFE, gameState.life + (task.lifeLost || 0)),
+            categories: changeXp(gameState.categories, task.xpCategory ?? task.category, task.xpLost || 0),
+            tasks: updateTask({ failed: false, completed: false, failedOn: null, lifeLost: 0, xpLost: 0 })
+        };
     }
 
-    const actualLifeLost = gameState.life - newLife;
-
-    const newTasks = gameState.tasks.map(t =>
-        t.id === taskId ? {
-            ...t,
-            failed: isFailing,
-            completed: isFailing,
-            lifeLost: isFailing ? actualLifeLost : 0
-        } : t
-    );
+    const remainingToday = Math.max(0, MAX_DAMAGE_PER_DAY - getManualDamage(gameState.tasks, today));
+    const damage = Math.min(getTaskDamage(task, gameState.categories), remainingToday);
+    // Guardamos lo que se perdió de verdad, para devolver exactamente eso al desmarcar
+    const lifeLost = Math.min(gameState.life, damage);
+    const xpLost = Math.min(gameState.categories[task.category].xp, task.reward || 10);
 
     return {
         ...gameState,
-        life: newLife,
-        tasks: newTasks
+        life: gameState.life - lifeLost,
+        categories: changeXp(gameState.categories, task.category, -xpLost),
+        tasks: updateTask({ failed: true, completed: true, failedOn: today, lifeLost, xpLost, xpCategory: task.category })
     };
 };
 
@@ -246,6 +250,7 @@ export const addTaskToState = (gameState, missionData) => {
     const newMission = {
         ...missionData,
         id: Date.now(),
+        createdOn: getTodayKey(),
         completed: false,
         failed: false,
         ...(missionData.targetCount && missionData.targetCount > 1
@@ -266,7 +271,12 @@ export const editTaskInState = (gameState, taskId, updatedData) => {
     return {
         ...gameState,
         tasks: gameState.tasks.map(t =>
-            t.id === taskId ? { ...t, ...updatedData } : t
+            t.id === taskId ? {
+                ...t,
+                ...updatedData,
+                // Al cambiar de frecuencia empieza un período nuevo
+                ...(updatedData.frequency && updatedData.frequency !== getFrequency(t) ? { createdOn: getTodayKey() } : {})
+            } : t
         )
     };
 };

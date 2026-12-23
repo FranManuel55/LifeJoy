@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { Heart } from "lucide-react";
 import DashboardPage from "./pages/DashboardPage";
 import Missions from "./pages/Missions";
 import Login from "./components/Login";
@@ -7,22 +8,29 @@ import BottomNavbar from "./components/BottomNavbar";
 import { useGame } from "./context/GameContext"; // Importamos useGame
 import GameOverScreen from "./components/GameOverScreen"; // Importamos GameOver
 import LevelUpModal from "./components/LevelUpModal"; // Importamos LevelUpModal
+import ConnectionErrorScreen from "./components/ConnectionErrorScreen";
+import Intro from "./components/tutorial/Intro";
 import Settings from "./pages/Settings";
 import Calendar from "./pages/Calendar";
 import Rewards from "./pages/Rewards";
 
 const App = () => {
   // Obtenemos el usuario y el estado de carga del Auth
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
 
   // Obtenemos estado del juego para verificar Game Over
   // Nota: useGame solo funciona dentro de GameProvider, que está en main.jsx
-  const { gameState, resetGame, levelUpData, closeLevelUpModal } = useGame();
+  const { gameState, resetGame, levelUpData, closeLevelUpModal, loadingGame, connectionError, completeTutorial } = useGame();
 
-  if (loading) {
+  if (user && loadingGame && connectionError) {
+    return <ConnectionErrorScreen onLogout={logout} />;
+  }
+
+  // Esperamos la partida en TODAS las páginas, no solo en el Dashboard
+  if (loading || loadingGame) {
     return (
-      <div className="min-h-screen bg-[#0a0e1a] flex items-center justify-center">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-amber-500"></div>
+      <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Cargando">
+        <Heart className="h-12 w-12 animate-heartbeat fill-gold-400 text-gold-400" />
       </div>
     );
   }
@@ -30,6 +38,11 @@ const App = () => {
   // Lógica de Game Over: Solo si hay usuario y vida <= 0
   if (user && gameState.life <= 0) {
     return <GameOverScreen onReset={resetGame} />;
+  }
+
+  // Primera vez en el juego: mostramos la introducción antes que nada
+  if (user && !gameState.tutorialSeen) {
+    return <Intro onFinish={completeTutorial} />;
   }
 
   return (

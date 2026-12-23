@@ -2,6 +2,8 @@
 
 **Un RPG de la vida real.** LifeJoy convierte tus hábitos en misiones: al cumplirlas ganas experiencia y recuperas vida; si las descuidas, pierdes ambas. El objetivo no es hacer más cosas, sino mantener en equilibrio seis áreas: Educación, Salud, Hogar, Finanzas, Hobbies y Social.
 
+**[Jugar a LifeJoy](https://lifejoy.vercel.app/login)** (entras con tu cuenta de Google)
+
 <p align="center">
   <img src="docs/capturas/introduccion.png" width="19%" alt="Introducción: un corazón rodeado por las seis áreas de vida">
   <img src="docs/capturas/inicio.png" width="19%" alt="Inicio: vida, experiencia y nivel de cada área">

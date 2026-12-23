@@ -33,7 +33,7 @@ test("un día nuevo cobra vida y XP por lo pendiente, y reinicia las diarias", (
     assert.equal(newState.categories.health.xp, 40);
     assert.ok(newState.tasks.every(t => !t.completed));
     assert.deepEqual(newState.history, { [WED]: { status: "failed", damage: 4, date: WED } });
-    assert.deepEqual(report, { damage: 4, xpLost: 10, missedCount: 1, streakBonus: 0, date: WED, streak: 0 });
+    assert.deepEqual(report, { damage: 4, xpLost: 10, missedCount: 1, streakBonus: 0, streakCoins: 0, date: WED, streak: 0 });
     assert.equal(checkDailyReset(newState, "2026-01-08"), null);
 });
 
@@ -75,6 +75,7 @@ test("la racha de 7 días cura vida y un fallo la corta", () => {
     const perfect = checkDailyReset(makeState([task({ completed: true })], { streak: 6, life: 50 }), "2026-01-08");
     assert.equal(perfect.newState.life, 55);
     assert.equal(perfect.report.streakBonus, 5);
+    assert.equal(perfect.newState.coins, 50);
 
     const failed = checkDailyReset(makeState([task()], { streak: 6 }), "2026-01-08");
     assert.equal(failed.newState.streak, 0);

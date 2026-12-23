@@ -60,6 +60,7 @@ const resetTask = (task) => ({
     lifeLost: 0,
     xpLost: 0,
     failedOn: null,
+    coinsPaid: false,
     ...(task.targetCount > 1 ? { currentCount: 0 } : {})
 });
 
@@ -70,7 +71,7 @@ const resetTask = (task) => ({
  *   - { newState, report }
  *     - newState: estado con el daño aplicado y las misiones reiniciadas
  *     - report: resumen para mostrar al usuario, o null
- *       { damage, xpLost, missedCount, date, streak, streakBonus }
+ *       { damage, xpLost, missedCount, date, streak, streakBonus, streakCoins }
  */
 export const checkDailyReset = (state, today = getTodayKey()) => {
     const lastLogin = state.lastLoginDate || today;
@@ -98,8 +99,9 @@ export const checkDailyReset = (state, today = getTodayKey()) => {
 
     let { life, categories } = state;
     let streak = state.streak || 0;
+    let coins = state.coins || 0;
     let isPerfect = false;
-    const totals = { damage: 0, xpLost: 0, missedCount: 0, streakBonus: 0 };
+    const totals = { damage: 0, xpLost: 0, missedCount: 0, streakBonus: 0, streakCoins: 0 };
 
     // Cerramos uno por uno los días desde el último login hasta ayer
     for (let day = lastLogin; day < today && life > 0; day = getNextDay(day)) {
@@ -128,6 +130,8 @@ export const checkDailyReset = (state, today = getTodayKey()) => {
                 const healed = Math.min(MAX_LIFE - life, STREAK_RULES.life);
                 life += healed;
                 totals.streakBonus += healed;
+                coins += STREAK_RULES.coins;
+                totals.streakCoins += STREAK_RULES.coins;
             }
             history[day] = { status: "perfect", damage: 0, date: day };
         } else if (missed.length > 0 || failed.length > 0) {
@@ -137,7 +141,7 @@ export const checkDailyReset = (state, today = getTodayKey()) => {
     }
 
     return {
-        newState: { ...newState, life, categories, streak, history },
+        newState: { ...newState, life, categories, streak, coins, history },
         report: totals.missedCount > 0 || isPerfect ? { ...totals, date: lastLogin, streak } : null
     };
 };

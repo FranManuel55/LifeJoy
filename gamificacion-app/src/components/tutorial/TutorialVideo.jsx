@@ -43,7 +43,7 @@ const TutorialVideo = ({ name, description, autoPlay = false, className = "" }) 
                 className="h-full w-full object-cover"
             />
             <span className={`absolute inset-0 flex items-center justify-center bg-ink-950/40 transition-opacity ${isPlaying ? "opacity-0 group-focus-visible:opacity-100" : ""}`}>
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold-400 text-ink-950">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-400 text-ink-950">
                     <Icon className="h-6 w-6 fill-current" />
                 </span>
             </span>

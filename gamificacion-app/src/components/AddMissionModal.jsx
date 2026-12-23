@@ -194,7 +194,7 @@ const AddMissionModal = ({ isOpen, onClose, initialData = null, onSave }) => {
 
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/[0.07] text-sm text-slate-400">
                     <p className="bg-ink-800 p-3">
-                        <span className="flex items-center gap-1.5 font-display text-lg font-bold text-gold-400">
+                        <span className="flex items-center gap-1.5 font-display text-lg font-bold text-brand-400">
                             <Sparkles className="h-4 w-4" /> +{currentRule.xp} XP
                         </span>
                         {isRepeatable ? `al llegar a ${formData.targetCount} veces` : "al completar"}
@@ -211,7 +211,7 @@ const AddMissionModal = ({ isOpen, onClose, initialData = null, onSave }) => {
 
                 {/* Siempre a la vista, aunque el formulario no entre en la pantalla */}
                 <div className="sticky bottom-0 -mx-5 -mb-5 bg-ink-900 px-5 pb-5 pt-3">
-                    <button type="submit" className="btn btn-lg btn-gold">
+                    <button type="submit" className="btn btn-lg btn-brand">
                         {initialData ? "Guardar cambios" : "Crear misión"}
                     </button>
                 </div>
@@ -224,7 +224,7 @@ const RadioOption = ({ name, checked, onSelect, style, className, children }) =>
     <label
         style={style}
         className={`flex cursor-pointer items-center justify-center rounded-xl border text-sm font-medium transition-colors
-            has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gold-400
+            has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-400
             ${checked ? "border-accent/70 bg-accent/15 text-white" : "border-white/[0.07] bg-white/[0.03] text-slate-400 hover:text-white"}
             ${className}`}
     >

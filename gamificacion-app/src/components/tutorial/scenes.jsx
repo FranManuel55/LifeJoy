@@ -56,7 +56,7 @@ export const StreakScene = () => {
                         <div
                             key={i}
                             className={`flex h-14 w-14 items-center justify-center rounded-xl ring-1 ring-inset transition-all duration-300
-                                ${isLit ? "scale-105 bg-gold-400/20 text-gold-400 ring-gold-400/40" : "bg-white/[0.04] text-slate-600 ring-white/10"}`}
+                                ${isLit ? "scale-105 bg-brand-400/20 text-brand-400 ring-brand-400/40" : "bg-white/[0.04] text-slate-600 ring-white/10"}`}
                         >
                             <Flame className={`h-7 w-7 ${isLit ? "fill-current" : ""}`} />
                         </div>

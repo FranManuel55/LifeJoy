@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import { useLayoutEffect } from "react";
 import { Heart } from "lucide-react";
 import DashboardPage from "./pages/DashboardPage";
 import Missions from "./pages/Missions";
@@ -10,9 +11,10 @@ import GameOverScreen from "./components/GameOverScreen"; // Importamos GameOver
 import LevelUpModal from "./components/LevelUpModal"; // Importamos LevelUpModal
 import ConnectionErrorScreen from "./components/ConnectionErrorScreen";
 import Intro from "./components/tutorial/Intro";
+import { applyTheme } from "./utils/appTheme";
 import Settings from "./pages/Settings";
 import Calendar from "./pages/Calendar";
-import Rewards from "./pages/Rewards";
+import Avatar from "./pages/Avatar";
 
 const App = () => {
   // Obtenemos el usuario y el estado de carga del Auth
@@ -22,6 +24,12 @@ const App = () => {
   // Nota: useGame solo funciona dentro de GameProvider, que está en main.jsx
   const { gameState, resetGame, levelUpData, closeLevelUpModal, loadingGame, connectionError, completeTutorial } = useGame();
 
+  // El tema guardado en la cuenta manda, pero solo cuando la partida ya cargó
+  const isGameReady = Boolean(user) && !loadingGame;
+  useLayoutEffect(() => {
+    if (isGameReady) applyTheme(gameState.theme);
+  }, [isGameReady, gameState.theme]);
+
   if (user && loadingGame && connectionError) {
     return <ConnectionErrorScreen onLogout={logout} />;
   }
@@ -30,7 +38,7 @@ const App = () => {
   if (loading || loadingGame) {
     return (
       <div className="flex min-h-screen items-center justify-center" role="status" aria-label="Cargando">
-        <Heart className="h-12 w-12 animate-heartbeat fill-gold-400 text-gold-400" />
+        <Heart className="h-12 w-12 animate-heartbeat fill-brand-400 text-brand-400" />
       </div>
     );
   }
@@ -96,11 +104,14 @@ const App = () => {
         />
 
         <Route
-          path="/rewards"
+          path="/avatar"
           element={
-            user ? <Rewards /> : <Navigate to="/login" />
+            user ? <Avatar /> : <Navigate to="/login" />
           }
         />
+
+        {/* La página de Premios pasó a ser la tienda del personaje */}
+        <Route path="/rewards" element={<Navigate to="/avatar" replace />} />
       </Routes>
       {user && <BottomNavbar />}
     </>

@@ -11,7 +11,7 @@ const LifeOrbit = ({ animated = false }) => (
     <div className="absolute inset-7 rounded-full border border-dashed border-white/15" />
     <div className="absolute inset-0 flex items-center justify-center">
       <RingGauge value={78} size={112} stroke={7}>
-        <Heart className={`h-12 w-12 fill-gold-400 text-gold-400 ${animated ? "animate-heartbeat" : ""}`} />
+        <Heart className={`h-12 w-12 fill-brand-400 text-brand-400 ${animated ? "animate-heartbeat" : ""}`} />
       </RingGauge>
     </div>
     {AREAS.map(({ id, icon: Icon }, i) => {

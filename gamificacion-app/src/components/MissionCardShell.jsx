@@ -1,6 +1,8 @@
 import { Edit, Trash2, Zap } from "lucide-react";
 import { CATEGORY_CONFIG, getCategoryLabel } from "../utils/constants";
 import { categoryAccent } from "../utils/theme";
+import { FREQUENCY_RULES, getFrequency } from "../utils/gameRules";
+import { CoinAmount } from "./avatar/parts";
 
 /**
  * Partes que comparten la misión simple y la repetible: ícono, título,
@@ -46,8 +48,9 @@ const MissionCardShell = ({ mission, onEdit, onDelete, actions, children }) => {
 
             <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
                 <p className="text-sm text-slate-400">
-                    <span className="font-display font-bold text-gold-400">+{mission.reward} XP</span>
-                    <span className="hidden min-[380px]:inline"> · {getCategoryLabel(mission.category)}</span>
+                    <span className="font-display font-bold text-brand-400">+{mission.reward} XP</span>
+                    {!mission.coinsPaid && <CoinAmount value={`+${FREQUENCY_RULES[getFrequency(mission)].coins}`} className="ml-3" />}
+                    <span className="hidden min-[430px]:inline"> · {getCategoryLabel(mission.category)}</span>
                 </p>
                 <div className="ml-auto flex gap-2">{actions}</div>
             </div>

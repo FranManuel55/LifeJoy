@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpenText, ChevronRight, LogOut, Layers } from 'lucide-react';
+import { BookOpenText, ChevronRight, LogOut, Layers, Palette } from 'lucide-react';
 import Page from '../components/ui/Page';
+import ThemePicker from '../components/ThemePicker';
 import GameGuide from '../components/tutorial/GameGuide';
 import Intro from '../components/tutorial/Intro';
 import { useGame } from '../context/GameContext';
@@ -14,7 +15,7 @@ const Settings = () => {
     const [currentView, setCurrentView] = useState('main');
     const [isIntroOpen, setIsIntroOpen] = useState(false);
 
-    const { gameState, toggleCategory } = useGame();
+    const { gameState, toggleCategory, setTheme } = useGame();
     const { logout } = useAuth();
     const { categories } = gameState;
 
@@ -47,6 +48,21 @@ const Settings = () => {
                 <div className="flex-1">
                     <h2 className="font-semibold text-white">Áreas de vida</h2>
                     <p className="text-sm text-slate-400">Elige en cuáles quieres enfocarte</p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
+            </button>
+
+            <button
+                onClick={() => setCurrentView('theme')}
+                style={{ "--accent": "192 132 252" }}
+                className="panel flex w-full items-center gap-4 p-4 text-left transition-colors hover:!bg-ink-700"
+            >
+                <div className="accent-tile h-11 w-11">
+                    <Palette className="h-5 w-5" />
+                </div>
+                <div className="flex-1">
+                    <h2 className="font-semibold text-white">Apariencia</h2>
+                    <p className="text-sm text-slate-400">Tema, color principal y fondo</p>
                 </div>
                 <ChevronRight className="h-5 w-5 text-slate-400" />
             </button>
@@ -126,6 +142,11 @@ const Settings = () => {
             title: 'Áreas de vida',
             subtitle: 'Al desactivar un área se ocultan sus misiones, pero conservas tu progreso.',
             content: renderCategories,
+        },
+        theme: {
+            title: 'Apariencia',
+            subtitle: 'Tu tema se guarda en tu cuenta. Los colores de las áreas y de la vida no cambian.',
+            content: () => <ThemePicker theme={gameState.theme} onChange={setTheme} />,
         },
         guide: {
             title: 'Cómo se juega',

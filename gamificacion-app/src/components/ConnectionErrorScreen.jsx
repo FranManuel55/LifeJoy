@@ -11,7 +11,7 @@ const ConnectionErrorScreen = ({ onLogout }) => (
             <p className="mb-6 mt-2 text-slate-400">
                 Revisa tu conexión a internet. Tu progreso guardado sigue intacto.
             </p>
-            <button onClick={() => window.location.reload()} className="btn btn-lg btn-gold">
+            <button onClick={() => window.location.reload()} className="btn btn-lg btn-brand">
                 <RefreshCw className="h-5 w-5" />
                 Reintentar
             </button>

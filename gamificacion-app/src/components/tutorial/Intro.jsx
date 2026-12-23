@@ -32,6 +32,11 @@ const SLIDES = [
         visual: <IntroVideo video={TUTORIAL_VIDEOS.levelUp} />,
     },
     {
+        title: "Crea tu personaje",
+        text: "Cada misión también te da monedas para su ropa, y al subir de nivel ganas objetos que no se venden.",
+        visual: <img src="/tutorial/personajes.webp" alt="Dos personajes con ropa y mascotas" className="max-h-full w-full max-w-sm object-contain" />,
+    },
+    {
         title: "Mantén la racha",
         text: `Cada ${STREAK_RULES.days} días perfectos seguidos recuperas ${STREAK_RULES.life} de vida.`,
         visual: <StreakScene />,
@@ -75,7 +80,7 @@ const Intro = ({ onFinish, finishLabel = "Empezar a jugar" }) => {
                 <div className="flex h-10 items-center gap-4">
                     <div className="flex flex-1 gap-1.5" role="img" aria-label={`Paso ${index + 1} de ${SLIDES.length}`}>
                         {SLIDES.map((_, i) => (
-                            <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= index ? "bg-gold-400" : "bg-white/15"}`} />
+                            <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= index ? "bg-brand-400" : "bg-white/15"}`} />
                         ))}
                     </div>
                     <button onClick={onFinish} className={`btn btn-sm -mr-3 text-slate-300 hover:text-white ${isLast ? "invisible" : ""}`}>
@@ -97,7 +102,7 @@ const Intro = ({ onFinish, finishLabel = "Empezar a jugar" }) => {
                             <ArrowLeft className="h-5 w-5" />
                         </button>
                     )}
-                    <button onClick={goNext} className="btn btn-lg btn-gold">
+                    <button onClick={goNext} className="btn btn-lg btn-brand">
                         {isLast ? finishLabel : "Siguiente"}
                     </button>
                 </div>

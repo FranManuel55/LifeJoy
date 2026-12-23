@@ -18,7 +18,9 @@ Transforma la rutina en una aventura donde el usuario es el protagonista.
 > *   Ningún día puede quitar más de **25 de vida**, sumando fallos y olvidos.
 > *   Una semanal o mensual creada con el período empezado no hace daño hasta el siguiente.
 > *   Con Salud en nivel 6 o más, cada misión da **+1 de vida** extra (reemplaza al +10%, que se perdía al redondear).
-> *   Cada 7 días perfectos seguidos: **+5 de vida**.
+> *   Cada 7 días perfectos seguidos: **+5 de vida** y **50 monedas**.
+> *   Las misiones pagan monedas una vez por período; cada nivel, una sola vez. Compran ropa para el personaje.
+> *   Tras un Game Over se conservan el personaje, su ropa, las monedas y los premios por nivel.
 > *   Las semanales repetibles valen lo mismo que las semanales comunes (+40 XP, −8).
 
 ### 2.1 Sistema de Vida (HP)
@@ -215,9 +217,8 @@ La vida nunca puede superar 100.
 ## 🧪 5. Laboratorio de Ideas (Roadmap & Backlog)
 
 ### 🔨 En Desarrollo (Próximo Paso)
-*   [ ] **Economía y Tienda**:
-    *   Sistema de Oro (Gold).
-    *   Tienda de recompensas (Cosméticos, Seguros de vida, Pociones de recuperación).
+*   [x] **Personaje 3D y monedas**: ropa, accesorios y mascotas en la tienda, y objetos exclusivos en los niveles 2, 5 y 10 de cada área.
+*   [ ] **Ventajas en la tienda**: seguros de vida y pociones de recuperación.
 
 ### 🔮 Conceptos Futuros (Sugerencias)
 Estas ideas están aprobadas para exploración futura:

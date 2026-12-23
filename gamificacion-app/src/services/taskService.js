@@ -6,6 +6,7 @@
 import { calculateLevelFromXp, changeXp, getLifeReward, getTaskDamage } from "../utils/gameMechanics.js";
 import { MAX_DAMAGE_PER_DAY, MAX_LIFE, getFrequency } from "../utils/gameRules.js";
 import { getTodayKey } from "../utils/dates.js";
+import { getPayout } from "./economyService.js";
 
 /**
  * Procesa el toggle de completar/desmarcar una tarea.
@@ -39,12 +40,15 @@ export const processTaskCompletion = (gameState, taskId, taskCategory, xpReward,
     const newLevel = calculateLevelFromXp(newXp);
 
     // --- DETECCIÓN DE LEVEL UP ---
+    const payout = isCompleting ? getPayout(gameState, task, taskCategory, newLevel) : null;
     let levelUp = null;
     if (isCompleting && newLevel > currentCategoryState.level) {
         levelUp = {
             categoryKey: taskCategory,
             label: currentCategoryState.label,
-            level: newLevel
+            level: newLevel,
+            coins: payout.levelCoins,
+            items: payout.items
         };
     }
 
@@ -55,12 +59,14 @@ export const processTaskCompletion = (gameState, taskId, taskCategory, xpReward,
             completed: isCompleting,
             lifeGained: isCompleting ? actualLifeGained : 0,
             xpGained: isCompleting ? xpReward : 0,
-            xpCategory
+            xpCategory,
+            ...(isCompleting ? { coinsPaid: true } : {})
         } : t
     );
 
     const newState = {
         ...gameState,
+        ...payout?.changes,
         life: newLife,
         tasks: newTasks,
         categories: {
@@ -95,6 +101,7 @@ export const processRepeatableProgress = (gameState, taskId) => {
     let actualLifeGained = 0;
     let levelUp = null;
     let newXp, newLevel;
+    let payout = null;
     const currentCategoryState = gameState.categories[task.category];
 
     if (justCompleted) {
@@ -107,11 +114,15 @@ export const processRepeatableProgress = (gameState, taskId) => {
         newXp = Math.max(0, currentCategoryState.xp + xpReward);
         newLevel = calculateLevelFromXp(newXp);
 
+        payout = getPayout(gameState, task, task.category, newLevel);
+
         if (newLevel > currentCategoryState.level) {
             levelUp = {
                 categoryKey: task.category,
                 label: currentCategoryState.label,
-                level: newLevel
+                level: newLevel,
+                coins: payout.levelCoins,
+                items: payout.items
             };
         }
     }
@@ -123,12 +134,13 @@ export const processRepeatableProgress = (gameState, taskId) => {
             currentCount: newCount,
             completed: justCompleted,
             lifeGained: justCompleted ? actualLifeGained : 0,
-            ...(justCompleted ? { xpGained: task.reward || 10, xpCategory: task.category } : {})
+            ...(justCompleted ? { xpGained: task.reward || 10, xpCategory: task.category, coinsPaid: true } : {})
         } : t
     );
 
     const newState = {
         ...gameState,
+        ...payout?.changes,
         life: newLife,
         tasks: newTasks,
         ...(justCompleted ? {

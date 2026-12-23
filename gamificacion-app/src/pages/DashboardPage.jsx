@@ -13,7 +13,7 @@ import {
 export default function DashboardPage() {
   const { gameState } = useGame();
   const { user, logout } = useAuth();
-  const { life, categories, streak } = gameState;
+  const { life, categories, streak, avatar, coins } = gameState;
 
   // 1. Calculamos los datos
   const totalXp = calculateTotalXp(categories);
@@ -36,6 +36,8 @@ export default function DashboardPage() {
       life={life}
       streak={streak}
       categories={categories}
+      avatar={avatar}
+      coins={coins}
       onLogout={logout}
     />
   );

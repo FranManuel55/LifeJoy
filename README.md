@@ -3,37 +3,40 @@
 **Un RPG de la vida real.** LifeJoy convierte tus hábitos en misiones: al cumplirlas ganas experiencia y recuperas vida; si las descuidas, pierdes ambas. El objetivo no es hacer más cosas, sino mantener en equilibrio seis áreas: Educación, Salud, Hogar, Finanzas, Hobbies y Social.
 
 <p align="center">
-  <img src="docs/capturas/introduccion.png" width="24%" alt="Introducción: un corazón rodeado por las seis áreas de vida">
-  <img src="docs/capturas/inicio.png" width="24%" alt="Inicio: vida, experiencia y nivel de cada área">
-  <img src="docs/capturas/misiones.png" width="24%" alt="Misiones agrupadas en diarias, semanales y mensuales">
-  <img src="docs/capturas/historial.png" width="24%" alt="Historial: calendario con los días perfectos y los días con daño">
+  <img src="docs/capturas/introduccion.png" width="19%" alt="Introducción: un corazón rodeado por las seis áreas de vida">
+  <img src="docs/capturas/inicio.png" width="19%" alt="Inicio: vida, experiencia y nivel de cada área">
+  <img src="docs/capturas/misiones.png" width="19%" alt="Misiones agrupadas en diarias, semanales y mensuales">
+  <img src="docs/capturas/historial.png" width="19%" alt="Historial: calendario con los días perfectos y los días con daño">
+  <img src="docs/capturas/personaje.png" width="19%" alt="Personaje en 3D y tienda de ropa">
 </p>
 
 ## Qué puedes hacer
 
 - **Crear misiones** diarias, semanales o mensuales, incluso con objetivos como "ir al gimnasio 3 veces por semana".
 - **Subir de nivel** en cada área, del 1 (Novato) al 10 (Deidad).
+- **Crear un personaje en 3D:** eliges modelo, piel, cabello y colores, y lo vistes con ropa, accesorios y mascotas.
+- **Ganar monedas** con tus misiones para comprar en la tienda, y objetos exclusivos al llegar a los niveles 2, 5 y 10 de cada área.
 - **Mantener una racha** de días perfectos para recuperar vida.
 - **Revisar tu historial** en un calendario.
+- **Personalizar los colores:** seis temas listos, o tu propia combinación de fondo y color principal.
 - **Elegir tus áreas:** las que desactivas se ocultan sin perder el progreso.
 - **Seguir jugando en otro dispositivo:** la partida se guarda en tu cuenta de Google.
 
-La tienda de premios todavía es una vista previa: muestra lo que habrá, pero aún no se puede canjear nada.
-
 ## Cómo se juega
 
-Empiezas con 100 de vida. Si llega a 0, vuelves al nivel 1 en todas las áreas.
+Empiezas con 100 de vida. Si llega a 0, vuelves al nivel 1 en todas las áreas, pero conservas tu personaje, su ropa y tus monedas.
 
-| Misión  | Al cumplirla     | Al fallarla u olvidarla |
-| ------- | ---------------- | ----------------------- |
-| Diaria  | +10 XP, +1 vida  | −10 XP, −2 vida         |
-| Semanal | +40 XP, +3 vida  | −40 XP, −8 vida         |
-| Mensual | +150 XP, +8 vida | −150 XP, −25 vida       |
+| Misión  | Al cumplirla                 | Al fallarla u olvidarla |
+| ------- | ---------------------------- | ----------------------- |
+| Diaria  | +10 XP, +1 vida, 5 monedas   | −10 XP, −2 vida         |
+| Semanal | +40 XP, +3 vida, 20 monedas  | −40 XP, −8 vida         |
+| Mensual | +150 XP, +8 vida, 60 monedas | −150 XP, −25 vida       |
 
 - **El daño de la tabla es el base.** Aumenta hasta un 50 % en áreas de nivel bajo y se reduce hasta un 25 % en las de nivel alto.
 - **La Salud sostiene todo.** Hasta el nivel 5, cualquier daño aumenta otro 25 %. Desde el nivel 6, cada misión da 1 de vida extra.
 - **Hay un límite:** ningún día quita más de 25 de vida.
-- **La constancia cura:** cada 7 días perfectos seguidos recuperas 5 de vida.
+- **La constancia cura:** cada 7 días perfectos seguidos recuperas 5 de vida y ganas 50 monedas.
+- **Las monedas no se pierden:** fallar no las quita. Cada misión paga una sola vez por período.
 
 La guía completa está dentro de la app, en **Configuración → Cómo se juega**.
 
@@ -79,19 +82,21 @@ Se ejecutan dentro de `gamificacion-app`.
 
 ## Cómo está hecho
 
-React 18, Vite, Tailwind CSS y React Router en la interfaz; Firebase para el inicio de sesión y los datos.
+React 18, Vite, Tailwind CSS y React Router en la interfaz; Three.js para el personaje; Firebase para el inicio de sesión y los datos.
 
 ```text
 LifeJoy/
 ├── gamificacion-app/          La aplicación web
-│   ├── public/tutorial/       Videos de la introducción
+│   ├── public/tutorial/       Videos e imágenes de la introducción
 │   └── src/
+│       ├── avatar/            Catálogo de ropa, modelos 3D y escenario
 │       ├── pages/             Una por cada sección de la app
 │       ├── components/        Tarjetas, ventanas y pantallas
+│       │   ├── avatar/        Visor, armario y tienda
 │       │   ├── tutorial/      Introducción y guía del juego
 │       │   └── ui/            Piezas reutilizables
 │       ├── context/           Sesión y estado de la partida
-│       ├── services/          Misiones, cambio de día y guardado en Firestore
+│       ├── services/          Misiones, monedas, cambio de día y guardado en Firestore
 │       └── utils/             Reglas, niveles, fechas y colores
 ├── functions/                 Cloud Functions (experimental)
 └── firestore.rules            Reglas de seguridad de la base de datos
@@ -99,8 +104,9 @@ LifeJoy/
 
 Si quieres cambiar algo, estos son buenos puntos de partida:
 
-- **El equilibrio del juego:** [`gameRules.js`](gamificacion-app/src/utils/gameRules.js) reúne XP, vida, daño, límite diario y racha. El tutorial toma los números de ahí.
-- **Los colores:** [`theme.js`](gamificacion-app/src/utils/theme.js) define los de cada área y los de la vida.
+- **El equilibrio del juego:** [`gameRules.js`](gamificacion-app/src/utils/gameRules.js) reúne XP, vida, monedas, daño, límite diario y racha. El tutorial toma los números de ahí.
+- **La ropa y los premios:** [`catalog.js`](gamificacion-app/src/avatar/catalog.js) lista cada objeto con su precio o el nivel que lo desbloquea. Los modelos se construyen por código en [`avatar/models`](gamificacion-app/src/avatar/models); si agregas un objeto sin su modelo, `npm test` avisa.
+- **Los colores:** [`appTheme.js`](gamificacion-app/src/utils/appTheme.js) define los temas que se pueden elegir; [`theme.js`](gamificacion-app/src/utils/theme.js), los colores fijos de cada área y de la vida.
 - **El paso del tiempo:** [`dailyResetService.js`](gamificacion-app/src/services/dailyResetService.js) cierra los días, semanas y meses. No hay un servidor que lo haga: se calcula al abrir la app.
 
 > [!CAUTION]
@@ -112,7 +118,7 @@ El proyecto está preparado para [Vercel](https://vercel.com). Al importar el re
 
 ## Próximos pasos
 
-- Tienda de premios con oro.
+- Ventajas en la tienda, como un día libre o una poción de vida.
 - Misiones especiales para recuperarse cuando queda poca vida.
 - Áreas ocultas que se desbloquean al llegar al nivel 10.
 

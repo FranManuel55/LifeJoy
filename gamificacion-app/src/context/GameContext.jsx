@@ -6,6 +6,10 @@ import { subscribeToGameState, saveGameState, createInitialGameState, resetGameS
 import { processTaskCompletion, processTaskFailure, processRepeatableProgress, undoRepeatableProgress, addTaskToState, editTaskInState, deleteTaskFromState, toggleCategoryInState } from "../services/taskService";
 import { checkDailyReset, stampCurrentPeriod } from "../services/dailyResetService";
 
+import { buyItem, chooseBody, equipItem, getPeakLevel, migrateEconomy, updateLook } from "../services/economyService";
+import { STARTING_COINS } from "../utils/gameRules";
+import { DEFAULT_THEME } from "../utils/appTheme";
+
 // Estado inicial de referencia
 const initialState = {
     life: 100,
@@ -50,6 +54,12 @@ const initialState = {
     history: {},
     streak: 0,
     tutorialSeen: false,
+    theme: DEFAULT_THEME,
+    // Personaje: null hasta que se elige un modelo
+    avatar: null,
+    coins: STARTING_COINS,
+    inventory: [],
+    peakLevels: {},
 };
 
 const SAVE_DELAY_MS = 500;
@@ -58,7 +68,7 @@ const DAY_CHECK_INTERVAL_MS = 60 * 1000;
 // Completa lo guardado en Firestore con los valores por defecto
 const hydrateState = (data) => ({
     ...initialState,
-    ...data,
+    ...migrateEconomy(data),
     categories: mergeCategories(data.categories || {}, initialState.categories)
 });
 
@@ -242,8 +252,12 @@ export const GameProvider = ({ children }) => {
 
     const resetGame = async () => {
         setDailyReport(null);
-        // Se pierde todo el progreso, pero no hace falta repetir la introducción
-        const freshState = { ...initialState, tutorialSeen: stateRef.current.tutorialSeen };
+        // Se pierde el progreso, no las preferencias ni el personaje
+        const { tutorialSeen, theme, avatar, coins, inventory } = stateRef.current;
+        const peakLevels = Object.fromEntries(
+            Object.keys(stateRef.current.categories).map(area => [area, getPeakLevel(stateRef.current, area)])
+        );
+        const freshState = { ...initialState, tutorialSeen, theme, avatar, coins, inventory, peakLevels };
         applySyncedState(stampCurrentPeriod(freshState));
         if (uid) {
             await resetGameState(uid, freshState);
@@ -252,6 +266,17 @@ export const GameProvider = ({ children }) => {
 
     const completeTutorial = () => {
         setGameState(prev => ({ ...prev, tutorialSeen: true }));
+    };
+
+    const setTheme = (theme) => {
+        setGameState(prev => ({ ...prev, theme }));
+    };
+
+    const avatarActions = {
+        chooseBody: (body) => setGameState(prev => chooseBody(prev, body)),
+        updateLook: (changes) => setGameState(prev => updateLook(prev, changes)),
+        equipItem: (slotId, itemId) => setGameState(prev => equipItem(prev, slotId, itemId)),
+        buyItem: (itemId) => setGameState(prev => buyItem(prev, itemId)),
     };
 
     const toggleCategory = (categoryId) => {
@@ -305,6 +330,8 @@ export const GameProvider = ({ children }) => {
                 closeLevelUpModal,
                 toggleCategory,
                 completeTutorial,
+                setTheme,
+                ...avatarActions,
                 dailyReport,
                 closeDailyReport: () => setDailyReport(null),
                 addMission,

@@ -2,7 +2,7 @@ import { Flame, HeartCrack, Play, ShieldCheck, Skull } from "lucide-react";
 import TutorialVideo from "./TutorialVideo";
 import { TUTORIAL_VIDEOS } from "./tutorialVideos";
 import { LEVEL_TABLE } from "../../utils/gameMechanics";
-import { DAMAGE_BY_LEVEL, FREQUENCY_RULES, HEALTH_RULES, MAX_DAMAGE_PER_DAY, STREAK_RULES } from "../../utils/gameRules";
+import { DAMAGE_BY_LEVEL, FREQUENCY_RULES, HEALTH_RULES, LEVEL_UP_COINS, MAX_DAMAGE_PER_DAY, STREAK_RULES } from "../../utils/gameRules";
 
 const toPercent = (multiplier) => {
     const percent = Math.round((multiplier - 1) * 100);
@@ -19,9 +19,9 @@ const DEFENSES = [
     },
     {
         icon: Flame,
-        accent: "251 191 36",
+        accent: "var(--brand-400)",
         title: "Racha",
-        text: `Cada ${STREAK_RULES.days} días perfectos seguidos recuperas ${STREAK_RULES.life} de vida. Fallar u olvidar una misión la reinicia.`,
+        text: `Cada ${STREAK_RULES.days} días perfectos seguidos recuperas ${STREAK_RULES.life} de vida y ganas ${STREAK_RULES.coins} monedas. Fallar u olvidar una misión la reinicia.`,
     },
     {
         icon: HeartCrack,
@@ -33,14 +33,14 @@ const DEFENSES = [
         icon: Skull,
         accent: "248 75 75",
         title: "Fin del juego",
-        text: "Si tu vida llega a 0, vuelves al nivel 1 en todas las áreas y pierdes tus misiones.",
+        text: "Si tu vida llega a 0, vuelves al nivel 1 en todas las áreas y pierdes tus misiones. Tu personaje, su ropa y tus monedas se conservan.",
     },
 ];
 
 /** Guía completa del juego. Las tablas salen de gameRules.js. */
 const GameGuide = ({ onPlayIntro }) => (
     <div className="space-y-8">
-        <button onClick={onPlayIntro} className="btn btn-lg btn-gold">
+        <button onClick={onPlayIntro} className="btn btn-lg btn-brand">
             <Play className="h-5 w-5 fill-current" />
             Ver la introducción
         </button>
@@ -61,7 +61,7 @@ const GameGuide = ({ onPlayIntro }) => (
                 head={["Tipo", "XP", "Vida", "Daño base"]}
                 rows={Object.entries(FREQUENCY_RULES).map(([key, rule]) => [
                     rule.label,
-                    <span key={key} className="text-gold-400">±{rule.xp}</span>,
+                    <span key={key} className="text-brand-400">±{rule.xp}</span>,
                     <span key={key} className="text-emerald-400">+{rule.life}</span>,
                     <span key={key} className="text-red-400">−{rule.penalty}</span>,
                 ])}
@@ -93,6 +93,21 @@ const GameGuide = ({ onPlayIntro }) => (
             </div>
         </Section>
 
+        <Section title="Monedas y personaje" text="Las monedas compran ropa, accesorios y mascotas para tu personaje.">
+            <Table
+                head={["Cómo ganarlas", "Monedas"]}
+                rows={[
+                    ...Object.values(FREQUENCY_RULES).map(rule => [`Misión ${rule.label.toLowerCase()}`, <Coins key={rule.label} value={rule.coins} />]),
+                    [`${STREAK_RULES.days} días perfectos seguidos`, <Coins key="streak" value={STREAK_RULES.coins} />],
+                    ["Subir de nivel un área", <Coins key="level" value={`${LEVEL_UP_COINS} × nivel`} />],
+                ]}
+            />
+            <p className="mt-3 text-sm text-slate-400">
+                Cada misión paga una vez por período y cada nivel una sola vez. En los niveles 2, 5 y 10 de cada
+                área ganas además un objeto exclusivo, que conservas aunque después bajes de nivel.
+            </p>
+        </Section>
+
         <Section title="Niveles de cada área" text="Si pierdes XP, también puedes bajar de nivel.">
             <Table
                 head={["Nivel", "Rango", "XP necesaria"]}
@@ -101,6 +116,8 @@ const GameGuide = ({ onPlayIntro }) => (
         </Section>
     </div>
 );
+
+const Coins = ({ value }) => <span className="text-brand-400">+{value}</span>;
 
 const Section = ({ title, text, children }) => (
     <section>

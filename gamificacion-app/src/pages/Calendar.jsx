@@ -10,7 +10,7 @@ const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 
 const DAY_STYLES = {
     perfect: 'bg-emerald-500/20 text-emerald-300 ring-1 ring-inset ring-emerald-500/30',
     failed: 'bg-red-500/15 text-red-300 ring-1 ring-inset ring-red-500/25',
-    'in-progress': 'bg-gold-400/15 text-gold-300',
+    'in-progress': 'bg-brand-400/15 text-brand-300',
 };
 
 const Calendar = () => {
@@ -132,7 +132,7 @@ const Calendar = () => {
                                 aria-current={isToday ? "date" : undefined}
                                 className={`flex aspect-square flex-col items-center justify-center rounded-xl
                                     ${DAY_STYLES[dayData?.status] || (isFuture ? 'text-slate-600' : 'bg-white/[0.04] text-slate-400')}
-                                    ${isToday ? '!ring-2 !ring-gold-400' : ''}`}
+                                    ${isToday ? '!ring-2 !ring-brand-400' : ''}`}
                             >
                                 <span className={`font-display text-base font-bold leading-tight ${dayData || isToday ? 'text-white' : ''}`}>
                                     {day}

@@ -109,7 +109,7 @@ const Missions = () => {
     <Page
       title="Misiones"
       action={
-        <button onClick={handleAddNew} className="btn btn-gold min-h-[44px] px-4">
+        <button onClick={handleAddNew} className="btn btn-brand min-h-[44px] px-4">
           <Plus className="h-5 w-5" />
           Nueva
         </button>
@@ -124,7 +124,7 @@ const Missions = () => {
           <p className="mb-6 mt-1 max-w-xs text-slate-400">
             Crea la primera para empezar a ganar XP y subir de nivel.
           </p>
-          <button onClick={handleAddNew} className="btn btn-gold px-5 py-3">Crear misión</button>
+          <button onClick={handleAddNew} className="btn btn-brand px-5 py-3">Crear misión</button>
         </div>
       ) : (
         <>
@@ -137,13 +137,13 @@ const Missions = () => {
                 </span>
                 completadas
               </p>
-              <p className="font-display text-xl font-bold text-gold-400">+{totalXP} XP</p>
+              <p className="font-display text-xl font-bold text-brand-400">+{totalXP} XP</p>
             </div>
             <ProgressBar
               value={progressPercent}
               label="Misiones completadas"
               className="h-2.5"
-              fill="bg-gradient-to-r from-gold-500 to-gold-300"
+              fill="bg-gradient-to-r from-brand-500 to-brand-300"
             />
           </section>
 

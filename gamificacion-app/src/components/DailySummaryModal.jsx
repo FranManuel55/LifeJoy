@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Flame, HeartCrack, ShieldCheck } from "lucide-react";
 import canvasConfetti from 'canvas-confetti';
 import Modal from "./ui/Modal";
+import { CoinAmount } from "./avatar/parts";
 
 const formatDate = (dateKey) => {
     const [y, m, d] = dateKey.split("-").map(Number);
@@ -39,12 +40,15 @@ const DailySummaryModal = ({ report, onClose }) => {
                 {isPerfect ? (
                     <div className="my-6">
                         <p className="text-slate-200">Cumpliste todas tus misiones diarias y no perdiste vida.</p>
-                        <p className="mt-4 flex items-center justify-center gap-2 font-display text-xl font-bold text-gold-400">
+                        <p className="mt-4 flex items-center justify-center gap-2 font-display text-xl font-bold text-brand-400">
                             <Flame className="h-6 w-6 fill-current" />
                             Racha de {report.streak} {report.streak === 1 ? "día" : "días"}
                         </p>
                         {report.streakBonus > 0 && (
                             <p className="mt-1 font-display text-xl font-bold text-emerald-400">+{report.streakBonus} de vida</p>
+                        )}
+                        {report.streakCoins > 0 && (
+                            <p className="mt-1"><CoinAmount value={`+${report.streakCoins}`} className="text-xl" /></p>
                         )}
                     </div>
                 ) : (
@@ -60,7 +64,7 @@ const DailySummaryModal = ({ report, onClose }) => {
                     </div>
                 )}
 
-                <button onClick={onClose} className="btn btn-lg btn-gold">
+                <button onClick={onClose} className="btn btn-lg btn-brand">
                     {isPerfect ? "¡Genial!" : "Continuar"}
                 </button>
             </div>

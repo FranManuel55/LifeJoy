@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Home, Target, Heart, Calendar, Gift } from "lucide-react";
+import { Home, Target, Heart, Calendar, PersonStanding } from "lucide-react";
 import { useGame } from "../context/GameContext";
 import { lifeAccent, isLifeCritical } from "../utils/theme";
 import RingGauge from "./ui/RingGauge";
@@ -29,7 +29,7 @@ const BottomNavbar = () => {
                     </div>
                 </div>
 
-                <NavItem to="/rewards" icon={Gift} label="Premios" active={pathname === "/rewards"} />
+                <NavItem to="/avatar" icon={PersonStanding} label="Personaje" active={pathname === "/avatar"} />
                 <NavItem to="/calendar" icon={Calendar} label="Historial" active={pathname === "/calendar"} />
             </nav>
         </div>
@@ -41,7 +41,7 @@ const NavItem = ({ to, icon: Icon, label, active }) => (
         to={to}
         aria-current={active ? "page" : undefined}
         className={`flex h-full flex-1 flex-col items-center justify-center gap-1 rounded-xl transition-colors
-            ${active ? "text-gold-400" : "text-slate-400 hover:text-white"}`}
+            ${active ? "text-brand-400" : "text-slate-400 hover:text-white"}`}
     >
         <Icon className="h-5 w-5" strokeWidth={active ? 2.5 : 2} />
         <span className="text-[11px] font-semibold">{label}</span>
